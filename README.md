@@ -1,42 +1,46 @@
-# Levellled
+# Levelled Sports Software
 
-**Find your level. Find your game.**
+**One athlete. Many sports. Levelled.**
 
-Levellled is a community sports prototype that helps players find GAA, soccer and basketball sessions at their playing level, and lets clubs host sessions with a place, time and player capacity.
+[Open the GitHub Pages phone demo](https://liamwjeyre.github.io/Levellled/)  
+[Open the Levelled Play demo](https://liamwjeyre.github.io/Levellled/play.html)
 
-## Try the demo
+This version recreates the user's Levelled reference workspace design and keeps the separate Play booking prototype. It is a static, fictional-data demonstration for Windows, iPhone, Android and modern browsers, not a production platform.
 
-[Open the GitHub Pages demo](https://liamwjeyre.github.io/Levellled/)
+## Demo walkthrough
 
-- Filter sessions by sport, skill level or venue/club.
-- Join and leave games; the number of open spots updates immediately.
-- Host a session: enter sport, club, venue, date, time, playing level, total player spots and players already confirmed.
-- View your joined and hosted sessions in **My games**.
-- Reset the demo to return to the fictional starting sessions.
+1. Open the dashboard and use the role selector to explore Guardian, Athlete, Coach, Club Reporter, Health Professional and Safeguarding Lead.
+2. On the Guardian or Athlete home screen, choose **Start check-in** or **Welfare**. Choose an age track.
+   - **The Buddy Check (7–10):** five visual steps; energy/sleep, activities, body map, fun/feelings, optional grown-up note and readout.
+   - **The Quick Pulse (11–13):** five compact steps; energy/sleep, activity/minutes/effort, body map, headspace, optional note and privacy routing.
+   - **The Athlete Pulse (14+):** four steps; readiness sliders (14-day baseline where available), planned or additional sessions and perceived effort, pain and confidence, privacy and optional support request.
+3. Save a fictional check-in, then review the history. The coach view shows only the latest consented participation status and load flag; no raw mood, pain-map or note text. A skipped check-in is neutral.
+4. In Guardian → Privacy, create a time-limited, sport-scoped demo grant. Switch to Health Professional and select the professional type. A physiotherapist can only see the pain map/trend when the athlete consents and the guardian grants all-sports access. Other professionals see only their role-specific granted fields. Revoke the grant to remove the view.
+5. The private support request creates an entry in the fictional safeguarding view. It is not a real alert or message.
+6. Explore Play for open sessions, hosting and player capacity. The Play data is separate from the dashboard's fictional fixture calendar.
 
-## Run locally (Windows, macOS or Linux)
+## Run locally
 
-1. Clone the repository: `git clone https://github.com/liamwjeyre/Levellled.git`.
-2. Open `Levellled/index.html` in a modern browser. No npm install, API keys, backend or build step is required.
-3. For development, open the repository in a code editor. Optionally serve it locally with `python -m http.server 8000` from the repository folder, then open `http://localhost:8000`.
+Clone the repository: `git clone https://github.com/liamwjeyre/Levellled.git`. From the repository directory open `index.html` in a modern browser, or use `python -m http.server 8000` and visit `http://localhost:8000`. No dependency installation or API keys are needed.
 
-## Development workflow
-
-The `main` branch contains the shareable demo and is the GitHub Pages publishing source (repository root). Create a separate branch for each feature or fix, test it locally, then open a pull request against `main`. Merged changes are picked up by Pages.
+## Project files
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | Self-contained responsive HTML, styles, demo data and browser interactions |
-| `README.md` | Project overview, instructions and roadmap |
+| `index.html` | Responsive workspace shell and navigation |
+| `styles.css` | Dark interface inspired by the established Levelled design |
+| `app.js` | Roles, fictional fixtures, playing time, rotation, local privacy and support views |
+| `welfare.js` | Three age-specific welfare check-in wizards, visibility routing and illustrative participation summary |
+| `levelled-logo.jpg` | Existing Levelled branding asset |
+| `play.html` | Retained GAA, soccer and basketball hosting and joining demo |
+| `test-welfare.cjs` | Node smoke tests for the demo's role routing and participation summaries |
 
-## Roadmap
+Run the smoke tests with `node test-welfare.cjs`.
 
-- [ ] Separate the HTML, CSS and JavaScript into maintainable modules and establish automated tests.
-- [ ] Add club and player accounts with secure authentication and role-based permissions.
-- [ ] Add a shared database with server-side capacity checks and cancellation handling.
-- [ ] Add location discovery, real club verification and skill-level preferences.
-- [ ] Pilot with clubs, gather feedback and build the mobile experience.
+## Important limitations
 
-## Prototype limitations
+The prototype stores fictional information in local browser storage, separately per visitor. **Do not enter real personal data or health records.** Role switching, grants, audit history and escalation are local simulations, not server-enforced authentication, real audit records, real notifications or medical decisions. The severity/status rules are illustrative and require clinical/safeguarding approval before production. No voice recording is collected; the Buddy Check supports optional browser voice readout and a fictional text message. No diagnostic advice or medical clearance is provided.
 
-The displayed sessions and organisers are fictional. All changes are local to the visitor's browser; different visitors do not share bookings or data. No authentication, live club booking, payments or personal data collection is implemented. Do not enter real personal information. The demo is not a production booking system.
+## Development
+
+GitHub Pages publishes the root of `main`. Use a feature branch for each change, test locally, and open a pull request before merging. Next steps: secure real sign-in; shared database and server-enforced least-privilege permissions; properly designed consent, retention and audit controls; approved escalation workflows; validated clinical rules; shared fixture/booking data; accessibility and device testing; mobile app packaging.
