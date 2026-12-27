@@ -1,11 +1,12 @@
-# Levelled — authenticated platform development
+# Levelled — numbered-player club pilot
 
-**Local development branch. Fictional data only.** The current public GitHub Pages phone demo is published from main and remains unchanged. This branch contains the new server-backed role isolation, consent and MFA foundation.
+**Fictional testing only.** The GitHub Pages demo on main is unchanged. This branch is a real server-backed work-in-progress with numbered accounts, club/team/coach onboarding, one-time invitations, guardian links, cross-sport enrollment, results and participation, Levelled Play bookings, welfare and scoped medical consent.
 
-- [Local setup and access model](PLATFORM.md)
+- [Run in GitHub Codespaces or locally](PLATFORM.md)
+- [Club testing walkthrough](PILOT-WALKTHROUGH.md)
 - [Next development stage](NEXT-STEPS.md)
 
-Run the Python API integration tests with `python platform-test.py`. Use the commands in PLATFORM.md to start the local server. Never enter real player or medical data before the production launch gates have been completed.
+Run the Python API integration suite with `python platform-test.py`. Do not enter real athlete records or commit any database, secrets or number-to-identity mappings. A private Codespace or local test is not a production service.
 
 ---
 

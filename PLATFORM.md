@@ -1,70 +1,93 @@
-# Levelled — authenticated local development
+# Levelled — numbered-player club pilot
 
-Stage 1 development of the real platform. The GitHub Pages demo stays available and unchanged. The source code is version controlled on the development branch; the running application and database remain local. **This build is not production-ready. Only fictional records are permitted.** It runs a real local API, database and accounts rather than the prototype's role-switcher and browser-local data.
+**Development for club demonstrations and fictional test records only.** GitHub stores source code and version history. Do not commit any database, invitation, secret, participant mapping or actual athlete information. The GitHub Pages demo on main remains unchanged; it is not the authenticated pilot.
 
-## Start on Windows
+## Run entirely from GitHub using Codespaces
 
-Install Python 3.12+ (including the Python launcher) from python.org and Git. Clone the development branch, then open PowerShell in the repository folder:
+The development branch contains a root .devcontainer.json that installs the Python dependencies and forwards port 8000 privately by default. This is GitHub's development environment, not production hosting.
+
+1. Open the development branch: https://github.com/liamwjeyre/Levellled/tree/development/authenticated-platform
+2. Select Code → Codespaces → Create codespace on development/authenticated-platform. Check your GitHub Codespaces included usage and any billing limits before creating a codespace.
+3. In the Codespace terminal, create an initial club account:
+
+       python platform-server.py pilot-club "Example Club"
+
+   Alternatively, create a ready-made set of six fictional users using `python platform-server.py seed` (requires an empty pilot database). Do not share the terminal output outside the intended tester: it contains one-time invitations and, for medical accounts, an MFA enrollment secret.
+
+4. Start the server:
+
+       python platform-server.py serve
+
+5. Open port 8000 via the Ports tab. It remains **private to the Codespace owner by default**. The HTTPS forwarded origin is derived from the Codespace environment. Use the private web app link, not GitHub Pages. Activate using the operator-issued invitation and create your own password.
+6. For another club, repeat the pilot-club command. Clubs on the same instance are separated by server-enforced assignments. See PILOT-WALKTHROUGH.md for detailed tests.
+
+A private forwarded port is accessible only to the Codespace owner. Each independently created Codespace has its own database. For club demonstrations, use the owner's private Codespace and switch between Levelled accounts or run separate club-owned Codespaces (subject to each account's quota and availability); do not change port visibility or share real data. A shared multi-device external test would need separately approved access/pilot infrastructure. A publicly forwarded port would be internet-accessible, is temporary, and must not be used for real player or health information. No public port or paid hosting is automatically created by this source configuration. Codespaces may suspend, stop or be deleted; it is not an always-on server or durable production data store.
+
+GitHub port documentation: https://docs.github.com/en/codespaces/developing-in-a-codespace/forwarding-ports-in-your-codespace
+
+## Run on Windows
+
+Install Python 3.12+ (including the Python launcher) from python.org and Git:
 
     git clone --branch development/authenticated-platform https://github.com/liamwjeyre/Levellled.git
     cd Levellled
 
-Double-click Setup-Levelled.cmd once to provision fictional invitations, then Run-Levelled.cmd to start the application. Open the local site and activate the accounts. Or use these commands:
+Double-click Setup-Levelled.cmd once to provision six fictional accounts, then Run-Levelled.cmd to start the application. Or:
 
     py -m venv .venv
     .\.venv\Scripts\python.exe -m pip install -r platform-requirements.txt
-    .\.venv\Scripts\python.exe platform-server.py seed
+    .\.venv\Scripts\python.exe platform-server.py pilot-club "Example Club"
     .\.venv\Scripts\python.exe platform-server.py serve
 
-Open **http://127.0.0.1:8000** in Edge or Chrome. Do not use the GitHub Pages URL for authentication. Use the displayed one-time invitation for each fictional account, then activate with a password (minimum 12 characters). No fixed passwords. The development database is stored outside the repository in your home directory under .levelled-dev/platform.sqlite3. Set LEVELLED_DB to a different local file if you need a separate development environment. The seed command requires an empty database. Never commit the database, invitation codes, passwords, MFA secrets or actual player records.
+Open http://127.0.0.1:8000. The database is stored outside the repository in your home directory in .levelled-dev/pilot.sqlite3. Set LEVELLED_DB to a new local file for a separate test. The pilot refuses to migrate the prior schema containing names and birth dates. It starts with a new database; old local demo data is not deleted or uploaded. Do not use any actual player information.
 
-For medical accounts the local operator sets up MFA by manually entering the generated Base32 MFA secret in an authenticator app as a time-based one-time-password account. Enter a current 6-digit code at activation. Wait for the next code before sign-in. Invitations are single-use and expire after 48 hours.
+## Identity rules
 
-## Access model
+A coach generates a random eight-digit number when making a player in a team. Levelled stores the generated number, a generated player login (P followed by the number), age band (7–10, 11–13, 14–17, 18+), opaque internal key and password hash. No player name, player email, exact birthday, identity document, address or name-to-number mapping is requested or stored by the numbered-player setup. The relationship between a number and any actual person would remain off-platform, controlled by the club/coach; for this test use fictional people and fictional welfare values. The number is not a password. Activation uses a private, cryptographically generated single-use invitation, and sign-in requires a password.
 
-| Role | Server-authorised scope |
+Age band is assigned by the coach for the fictional setup, not automatically verified. Because exact date of birth is not stored, the trusted operator must review and update age bands as needed, including transition to 18+. At 18+ guardian access and prior guardian-created grants are no longer valid. Hold all real identity/age verification and safeguarding workflows for production approval.
+
+Free-text welfare notes are disabled in this pilot to reduce the risk of identifying information. Only validated structured choices are saved. Team and fixture names and venue labels still permit text: do not put any real player names or private addresses there. Numbering is pseudonymisation if the coach can link the number to a real person, not anonymisation. Irish DPC: https://www.dataprotection.ie/en/dpc-guidance/anonymisation-pseudonymisation.
+
+## Roles and workflows
+
+| Role | Scope and actions |
 |---|---|
-| Player | Own schedule, playing time, welfare history and check-ins. Verified adult (18+) controls own medical grants. |
-| Parent/guardian | Linked minor's records, subject to older player's pain-map privacy preference. Controls named professional consent for minors. Access to an adult child automatically stops. |
-| Coach | Players, teams and fixtures the coach is assigned to; own-team minutes editing; only consented shared-check-in status, never raw mood, body map or free-text notes. |
-| Club | Club's teams and coaches, aggregate team minutes and fixtures; no individual medical or welfare records. |
-| Medical professional | Named, activated account with MFA and an active grant for a specific player and permitted categories. Desktop browser only; excludes mobile/tablet signals. Read-only medical data in this milestone. |
+| Player | Own numbered profile, own team fixtures/results/minutes, Levelled Play bookings, assigned welfare track; adult player grants/revokes medical access and generates a one-time cross-team join code. |
+| Parent/guardian | Linked minor's records, subject to older player's pain-map privacy choice. Accept a coach-issued link code for an additional child; book/leave eligible Play sessions for linked child; approve professional access and new-team join codes. |
+| Coach | Assigned teams and numbered squads; create numbered players and pending guardian accounts; invite existing guardian to confirm a new link; create results/fixtures, enter match minutes; host Play and review booked player numbers; enroll an existing player with an adult/guardian-approved code. No raw welfare or medical details. |
+| Club | Assigned club(s) only; create teams; invite a coach or assign existing club coach to another team; create fixtures/results/Play sessions; view coaches, roster count, aggregate minutes and slot totals. No individual player records. |
+| Medical professional | Operator-approved specialty account, MFA, desktop-browser checks, active player-specific consent and category allowlist. Read-only data. No player names, private notes or raw mood. |
 
-Sports massage therapists, physiotherapists, doctors and musculoskeletal specialists have different server-defined category allowlists. A consent grant is explicitly limited by named professional, player, categories and expiry (1–90 days); revocation immediately blocks future API reads. Consent must still be valid at time of access, including the grantor's guardian or adult status. A professional cannot access the raw private note or mood. An athlete's additional check-in sharing choice controls body maps; the Buddy Check is guardian-only for body details in this milestone. Audit events record account activation, sign-ins, reads, changes, consent grants and revocations, without raw check-in answers.
+All accounts use unique login and password; activation codes expire after 48 hours and are hashed at rest. The coach/club can reissue an unactivated invite only within team scope; previous codes are invalidated. Existing guardian links require acceptance by that signed-in guardian. Cross-team enrolment is single-use, consented by guardian or adult player; the new coach only sees their roster and shared status. Removing a roster entry blocks the coach's access, cancels that team's bookings, and retains the player's recorded minutes on their own profile.
 
-Medical access requires a desktop OS/browser signal and a separate front-end device signal on each API request, plus TOTP at sign-in. Browser signals are spoofable and not proof of hardware. This blocks typical phone/tablet access, not a determined device spoof or a desktop-mode browser that impersonates a PC. Strong enforcement would require device enrollment or attestation. Medical data is not cached; the UI revalidates periodically and clears records when switching away. A grant cannot retract information already viewed.
+Medical access is desktop web only: browser/mobile hints plus a device signal are checked at sign-in and on every request. This is best-effort, not hardware attestation. MFA uses TOTP; the operator manually shares the generated enrollment secret via an approved private route. Medical grants require an activated professional account code, a relevant category selection and 1–90 day expiry. Revocation and loss of valid guardian status block future reads. Read logs and changes are audited; the local audit is not tamper-proof. No clinical authoring, diagnostic judgement, automated welfare participation flags, private support alerts or live clinical escalation are enabled. Body-map and related values are fictional test inputs.
 
-## Local operator
+Levelled Play uses server-backed, capacity-limited sessions for assigned teams. A coach or club can select a session type, venue, date/time, duration and capacity. A player or guardian can join or leave eligible sessions and the booking count is shared. Only coaches see assigned booked player numbers; clubs see counts. No public marketplace, payment, real-world booking or selection decisions.
 
-The operator must verify identity, age/guardianship, club role/team assignments and medical professional credentials **before** provisioning real accounts in a future production environment. This milestone treats the local operator as trusted; it does not verify identities itself. No self-assigned privileges or public registration.
+## Operator commands
 
-    python platform-server.py invite player child@example.invalid "Fictional Child" --dob 2014-06-01
-    python platform-server.py invite guardian guardian@example.invalid "Fictional Guardian"
-    python platform-server.py invite coach coach@example.invalid "Fictional Coach"
-    python platform-server.py invite club club@example.invalid "Fictional Club Manager"
-    python platform-server.py invite medical physio@example.invalid "Fictional Physio" --professional physio
-    python platform-server.py club "Fictional Club"
-    python platform-server.py team CLUB_ID "U14 Soccer" Soccer
-    python platform-server.py link guardian GUARDIAN_USER_ID PLAYER_ID
-    python platform-server.py link coach COACH_USER_ID TEAM_ID
-    python platform-server.py link club CLUB_USER_ID CLUB_ID
-    python platform-server.py link roster PLAYER_ID TEAM_ID
+    python platform-server.py pilot-club "Example Club"
+    python platform-server.py pilot-medical physio
+    python platform-server.py pilot-medical doctor
+    python platform-server.py pilot-medical massage
+    python platform-server.py pilot-medical msk
+    python platform-server.py review-age-band PLAYER_NUMBER 18+
+    python platform-server.py disable USER_ID
     python platform-server.py audit
 
-Use the IDs printed by the corresponding commands. To remove an assignment, use unlink with the same arguments; to deactivate an account and revoke sessions use disable USER_ID. The club and coach can add fixtures; the coach can record minutes for registered players. The player can complete the three retained welfare tracks, automatically assigned by age. The progress/confirmation UI does not punish missed check-ins. Advanced physiological triage, automated participation flags and private safeguarding routing are disabled until expert review, staffed response and delivery can be implemented. No support messages are sent. The user-facing clinical category screens show available data; no clinical record authoring, uploads, results editing, bookings, rotation, or invitations via email are implemented here. Those features remain in the static demo or the development backlog.
+Only the trusted pilot operator creates the initial club and professional accounts. The club and coach handle their actual setup in the web interface. Players and guardians never choose their own permissions. The operator must verify identity and relationships offline before any future production accounts are provisioned; this fictional pilot does not perform legal/identity verification or email delivery. Do not paste the printed invitation or TOTP secret into GitHub, issues or shared logs.
 
 ## Tests
 
-    .\.venv\Scripts\python.exe platform-test.py
+    python platform-test.py
+    node --check platform.js
+    node --check platform-welfare.js
 
-Or run python platform-test.py. Integration suite covers authentication/CSRF, cross-player/club/team access denials, scoped minute entry, raw-welfare exclusion, professional allowlists, MFA and mobile rejection, adult consent, expired/revoked grants, age transitions, removed guardians and audit events. Temporary fictional databases are deleted. For optional browser test install Playwright and its Chromium binary, then run python platform-ui-test.py; this browser test has not been completed in the build environment.
+Twelve API integration tests passed locally, covering club setup, team/player isolation, no name/birth-date collection, invitation reissue, multi-team consent, guardian acceptance, all welfare tracks, no arbitrary free text, medical authorization and MFA/mobile denial, shared Play capacity, results, age-band transitions and revocation. Test databases are temporary and deleted. An optional Chromium UI smoke test can be run with Playwright:
 
-## Platform direction and launch gates
+    python -m pip install playwright
+    python -m playwright install chromium
+    python platform-ui-test.py
 
-1. Preserve existing visual identity and responsive browser experience. Players, guardians, coaches and clubs will receive the mobile installable app plus desktop web client; medical access remains desktop web only. A web app manifest is present, but installability and native iOS/Android clients still require HTTPS and testing/packaging. Local server currently binds to loopback only; separate users on other devices cannot connect until approved hosted development infrastructure is arranged.
-2. Select an Ireland/EU-hosted backend and relational database after agreeing operating costs, contractual terms and privacy/security requirements. GitHub is source/version control, not a database or auth server. Keep Pages strictly fictional. Production needs a managed identity provider (MFA, account recovery, email/invite verification), secure HTTPS-only cookies, throttling, encrypted/more robust database and secret storage, encrypted backups/restores and deployment monitoring. Local SQLite, scrypt passwords, TOTP and audit logging are development implementations, not production accreditation.
-3. Establish trusted account/guardian/professional verification, club/team onboarding and removal workflows; restricted professional account approval, consent language and purpose/field-specific grant review, user data rights, retention and deletion, audit retention and administrator oversight. Add immutable or externally protected audit logs and a security review with adversarial and multi-device testing.
-4. Ireland/EU privacy: assess controller/processor roles, lawful bases and special-category health processing, child protections and age-appropriate notices. Complete a Data Protection Impact Assessment (DPIA) and safeguarding design before handling any actual children's data; have appropriate privacy and clinical/safeguarding professionals review. Consent feature alone does not establish GDPR compliance. See Irish DPC: https://www.dataprotection.ie/en/organisations/know-your-obligations/data-protection-impact-assessments and https://www.dataprotection.ie/en/dpc-guidance/fundamentals-child-oriented-approach-data-processing.
-5. Connect shared scheduling, results, participation and Levelled Play, and the complete welfare/safeguarding pathway. Validate data and clinical rules; establish an appropriate human response route before activating private support. Conduct integration, mobile, accessibility, load and security testing. Only then authorise a controlled pilot with real users and records.
-
-No real athlete information should be entered, shared via GitHub, or migrated to this development database.
+The browser smoke test is provided but was not run successfully in the previous local environment because a browser binary was unavailable. The Codespaces configuration is provided but a live Codespace has not been started or verified for this branch. Production hosting and native mobile builds are not deployed.

@@ -1,18 +1,18 @@
-# Levelled: secure multi-user pilot development
-Status: proposed next stage. No production service or hosting expenditure approved yet.
+# Levelled club pilot: current stage and next steps
 
-## Build in order
-1. Local verification and onboarding: replace operator-only CLI workflows with invitation-based, administrator-reviewed onboarding. Validate player age, guardian relationship, coaching and club assignments, professional identity and specialty; deny access until verified; log administrative actions. Adult (18+) consent belongs to the player. Add account recovery and access removal. No real personal information at this stage.
-2. Secure infrastructure decision: select an EU-region deployment provider, managed relational database and identity service. Confirm budget, access owners, security and privacy contracts; create dev/staging only with fictional data. Keep GitHub Pages as a demo. Production data never enters the repository. Adopt migrations, backups, restore tests, TLS and secrets storage, no browser caching of sensitive records, protected audit retention and incident procedure.
-3. Build end-to-end sport workflows: club registration and teams; coaches, players and linked guardians; calendar, fixtures, results, participation and Levelled Play, welfare history and consent review. Preserve all three age-based check-in tracks. No raw private notes or medical/welfare body map shown to coaches or clubs.
-4. Medical professional desktop workflow: verified professionals, TOTP or managed MFA, player-specific and purpose-specific permissions, field-level scope, active consent with expiry and revocation. Desktop-only device signal detection is best effort, not hardware attestation. Test access denial after revocation, expired grants, disabled account and age transitions. Keep clinical portal read-only until approval for clinical record authoring.
-5. Mobile delivery: responsive web/PWA first; package native iOS/Android clients for player, guardian, coach and club once the shared API is stabilised. No medical app access. Validate cross-device sessions and access control.
-6. Controlled real-data pilot only after data protection impact assessment, privacy/legal review, child safety and consent design, safeguarding escalation with human monitoring, clinical review, accessibility and security testing. First test with fictional data; establish retention, deletion, user rights and support procedures.
+## Implemented in this development milestone
+- Numbered players without player names, emails, exact DOB or online identity mapping.
+- Club admin → team → coach invitations → numbered roster → player and linked guardian accounts.
+- Guardian/adult consent for one-time cross-team joining and professional grants.
+- Fixture/result/playing-time and Levelled Play capacity workflows backed by shared server storage.
+- Structured welfare tracks with no private free text, field-limited medical access and audit events.
+- Codespaces configuration and local setup; twelve integration tests covering role isolation and shared flows.
 
-## Decision needed prior to stage 2
-- Hosting preference and monthly operating budget
-- Who will own the infrastructure and approve verified accounts
-- Whether Levelled starts with a single club pilot or multi-club programme
-- Agreed privacy, safeguarding and professional verification review process
+## Before external testing with multiple independently connected testers
+1. Confirm GitHub Codespaces usage and operating model. Private owner-only Codespace for demonstration is the recommended first step. For independent testers with one shared database, choose a separately approved restricted test host or organisation access; do not expose any real records.
+2. Run the browser walkthrough and test on phones and desktop, including medical device restrictions. Collect feedback on fictional workflow scenarios and missing sports features.
+3. Build verified account recovery and professional credential/guardianship review workflows, managed authentication and verified device policy if stronger medical desktop enforcement is needed; adult-age transition handling; safeguarding and consent review.
+4. Select appropriate EU-region production infrastructure and privacy/security contracts. Managed database, backup/restore, encryption, immutable audit, HTTPS and data rights/retention. GitHub only stores source, never secrets or athlete records. Complete privacy impact/security/safeguarding and clinical reviews before real athlete data.
+5. Package iOS and Android clients for athletes, guardians, coaches and clubs after shared API and web workflows have been tested. Medical stays desktop only.
 
-Until confirmed: local development only. No public sign-in, paid cloud service, or real data.
+No public production service or hosting expenditure approved yet. Codespaces is development tooling, not production hosting.
