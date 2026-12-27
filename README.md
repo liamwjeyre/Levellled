@@ -1,3 +1,14 @@
+# Levelled — authenticated platform development
+
+**Local development branch. Fictional data only.** The current public GitHub Pages phone demo is published from main and remains unchanged. This branch contains the new server-backed role isolation, consent and MFA foundation.
+
+- [Local setup and access model](PLATFORM.md)
+- [Next development stage](NEXT-STEPS.md)
+
+Run the Python API integration tests with `python platform-test.py`. Use the commands in PLATFORM.md to start the local server. Never enter real player or medical data before the production launch gates have been completed.
+
+---
+
 # Levelled Sports Software
 
 **One athlete. Many sports. Levelled.**
