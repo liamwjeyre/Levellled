@@ -1,36 +1,25 @@
 <!doctype html>
 <html lang="en-IE">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#111312">
-  <meta name="description" content="Levelled sports software — a fictional multi-sport athlete, coach and welfare workspace.">
-  <title>Levelled • Athlete workspace</title>
-  <link rel="icon" href="levelled-logo.jpg">
-  <link rel="stylesheet" href="styles.css">
-  <script src="welfare.js" defer></script>
-  <script src="app.js" defer></script>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#131512"><meta name="description" content="Explore Levelled with fictional GAA, soccer and basketball clubs. No account needed."><title>Levelled | Club demo</title>
+  <link rel="icon" href="levelled-logo.jpg"><link rel="apple-touch-icon" href="levelled-logo.jpg">
+  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="demo-workspace.css">
+  <script defer src="demo-api.js"></script><script defer src="demo-welfare.js"></script><script defer src="demo-workspace.js"></script>
 </head>
 <body>
   <div class="shell">
-    <aside class="brand-panel" aria-label="Levelled Sports Software">
-      <img src="levelled-logo.jpg" alt="Levelled Sports Software">
-      <div class="brand-tagline">One athlete.<br>Many sports.<br><strong>Levelled.</strong></div>
-    </aside>
-    <div class="workspace">
-      <header class="topbar">
-        <a href="#overview" id="home-link" class="mini-logo" aria-label="Levelled home"><img src="levelled-logo.jpg" alt=""></a>
-        <span id="page-title">Home</span>
-        <button id="role-picker" class="role-btn" aria-haspopup="dialog">Guardian</button>
-      </header>
-      <div class="demo-strip"><span>Fictional data · Phone demo</span><a href="play.html">Levelled Play</a></div>
-      <main id="main" aria-live="polite"></main>
-      <nav id="nav" class="bottom-nav" aria-label="Workspace"></nav>
-    </div>
+    <aside class="brand-panel" aria-label="Levelled Sports Software"><img src="levelled-logo.jpg" alt="Levelled Sports Software"><div class="brand-tagline">One athlete.<br>Many sports.<br><strong>Levelled.</strong></div></aside>
+    <section class="workspace">
+      <header class="topbar"><div class="mini-logo"><img src="levelled-logo.jpg" alt="Levelled"></div><span id="heading">Home</span><button id="switch-view" class="role-btn" aria-haspopup="dialog">Switch view</button></header>
+      <div class="demo-strip"><span><strong>Public demo</strong> · Fictional data only · No login</span><span id="role"></span></div>
+      <div class="sandbox-info"><span>Changes stay on this browser. Never enter real player or medical details.</span><button id="reset-demo" class="quiet">Reset demo</button></div>
+      <main id="main" class="stack"><p>Opening the fictional club workspace…</p></main>
+      <nav class="bottom-nav" id="nav" aria-label="Workspace" hidden></nav>
+    </section>
   </div>
-  <dialog id="dialog" aria-labelledby="dialog-title">
-    <div id="dialog-content"></div>
-  </dialog>
-  <div id="toast" role="status" aria-live="polite"></div>
+  <dialog id="dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
+  <div id="toast" role="status" class="toast"></div>
+  <noscript><p>This interactive demo needs JavaScript turned on.</p></noscript>
 </body>
 </html>

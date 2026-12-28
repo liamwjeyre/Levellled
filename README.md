@@ -1,8 +1,20 @@
-# Levelled Sports Software
+# Levelled — public club sandbox
+
+**Open the no-login demo:** https://liamwjeyre.github.io/Levellled/
+
+Explore three fictional GAA, soccer and basketball clubs, nine numbered players and 26 selectable role views. Use **Switch view** to try player, parent/guardian, coach, club administrator or medical professional. Use **Reset demo** to restore the initial examples. All actions run locally in the visitor’s browser. No sign-in, signup, shared server, actual medical records, payments, or support notifications are provided. Do not enter real information.
+
+Data changes persist only in that browser where storage is available and can be reset. Role filtering and desktop-only medical access in this public sandbox illustrate the workflows, not real authentication or enforced system security. The separate authenticated development branch remains unchanged and is not published by GitHub Pages.
+
+To test the sandbox model locally: `node test-demo.cjs`. Use `python -m http.server 8000` and open `http://localhost:8000` to explore the UI. The former visual prototype remains available at [classic-demo.html](https://liamwjeyre.github.io/Levellled/classic-demo.html) and the original standalone Play demo at [play.html](https://liamwjeyre.github.io/Levellled/play.html).
+
+---
+
+## Classic prototype documentation
 
 **One athlete. Many sports. Levelled.**
 
-[Open the GitHub Pages phone demo](https://liamwjeyre.github.io/Levellled/)  
+[Open the classic phone demo](https://liamwjeyre.github.io/Levellled/classic-demo.html)  
 [Open the Levelled Play demo](https://liamwjeyre.github.io/Levellled/play.html)
 
 This version recreates the user's Levelled reference workspace design and keeps the separate Play booking prototype. It is a static, fictional-data demonstration for Windows, iPhone, Android and modern browsers, not a production platform.
@@ -44,3 +56,4 @@ The prototype stores fictional information in local browser storage, separately 
 ## Development
 
 GitHub Pages publishes the root of `main`. Use a feature branch for each change, test locally, and open a pull request before merging. Next steps: secure real sign-in; shared database and server-enforced least-privilege permissions; properly designed consent, retention and audit controls; approved escalation workflows; validated clinical rules; shared fixture/booking data; accessibility and device testing; mobile app packaging.
+
