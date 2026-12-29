@@ -5,7 +5,7 @@
   <meta name="theme-color" content="#131512"><meta name="description" content="Explore Levelled with fictional GAA, soccer and basketball clubs. No account needed."><title>Levelled | Club demo</title>
   <link rel="icon" href="levelled-logo.jpg"><link rel="apple-touch-icon" href="levelled-logo.jpg">
   <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="demo-workspace.css">
-  <script defer src="demo-api.js"></script><script defer src="demo-welfare.js"></script><script defer src="demo-workspace.js"></script>
+  <script defer src="demo-api.js"></script><script defer src="demo-nav.js"></script><script defer src="demo-welfare.js"></script><script defer src="demo-workspace.js"></script>
 </head>
 <body>
   <div class="shell">
@@ -14,6 +14,7 @@
       <header class="topbar"><div class="mini-logo"><img src="levelled-logo.jpg" alt="Levelled"></div><span id="heading">Home</span><button id="switch-view" class="role-btn" aria-haspopup="dialog">Switch view</button></header>
       <div class="demo-strip"><span><strong>Public demo</strong> · Fictional data only · No login</span><span id="role"></span></div>
       <div class="sandbox-info"><span>Changes stay on this browser. Never enter real player or medical details.</span><button id="reset-demo" class="quiet">Reset demo</button></div>
+      <nav class="demo-navigation" aria-label="Page navigation"><div class="history-buttons"><button id="nav-back" aria-label="Back"><span aria-hidden="true">←</span> Back</button><button id="nav-forward" aria-label="Forward">Forward <span aria-hidden="true">→</span></button></div><div class="route-links"><button id="nav-home">Home</button><a href="play.html#browse">Open Play ↗</a><a href="https://levelledplay.ie/">Website</a></div></nav>
       <main id="main" class="stack"><p>Opening the fictional club workspace…</p></main>
       <nav class="bottom-nav" id="nav" aria-label="Workspace" hidden></nav>
     </section>

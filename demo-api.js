@@ -2,6 +2,7 @@
 (() => {
  'use strict';
  const KEY='levelled.public-pilot.v1', bands={'7-10':'buddy','11-13':'quick','14-17':'athlete','18+':'athlete'};
+ const levels=['Beginner','Intermediate','Advanced','All abilities'];
  const types={massage:'Sports massage therapist',physio:'Physiotherapist',doctor:'Doctor',msk:'Musculoskeletal specialist'};
  const fields={massage:['participation','restrictions'],physio:['participation','restrictions','symptoms','function','rehab'],doctor:['restrictions','symptoms','medical_summary','tests','referral'],msk:['restrictions','symptoms','function','tests','referral','rehab']};
  const copy=x=>JSON.parse(JSON.stringify(x)), id=()=>globalThis.crypto?.randomUUID?.()||'demo-'+Date.now()+'-'+Math.random().toString(36).slice(2), date=(days)=>new Date(Date.now()+days*86400000).toISOString(), now=()=>Math.floor(Date.now()/1000), assert=(test,why)=>{if(!test)throw Error(why)};
@@ -17,7 +18,7 @@
      });
      const previous='fixture-past-'+i;d.fixtures.push({id:previous,team_id:tid,title:'Previous match',starts:date(-2),duration:60,result:'3 – 2'},{id:'fixture-next-'+i,team_id:tid,title:'Team training',starts:date(2),duration:60,result:null});
      t.roster.forEach((pid,j)=>d.minutes.push({fixture_id:previous,player_id:pid,minutes:25+j*10}));
-     d.sessions.push({id:'session'+i,team_id:tid,kind:'Skills session',venue:'Demo club facilities',starts:date(3),duration:60,capacity:12,cancelled:false,bookings:[t.roster[0]]});
+     d.sessions.push({id:'session'+i,team_id:tid,kind:'Skills session',title:['Gaelic skills session','Five-a-side football','Open court basketball'][i],level:['Beginner','Intermediate','All abilities'][i],open:true,reserved:0,venue:'Demo club facilities',starts:date(3),duration:60,capacity:12,cancelled:false,bookings:[t.roster[0]]});
    });
    // One athlete participates in two sports, but coaches see only their own teams.
    d.teams[1].roster.push(d.players[1].id);d.minutes.push({fixture_id:'fixture-past-1',player_id:d.players[1].id,minutes:30});
@@ -29,6 +30,7 @@
  }
  let db=seed(), selected='a10000002', storageAvailable=true;
  try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved?.version===1&&Array.isArray(saved.accounts)&&Array.isArray(saved.players)&&Array.isArray(saved.teams)){db=saved;const previous=localStorage.getItem(KEY+'.role');if(db.accounts.some(a=>a.id===previous))selected=previous}}catch{storageAvailable=false}
+ function sync(){try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved?.version===1&&Array.isArray(saved.accounts)&&Array.isArray(saved.players)&&Array.isArray(saved.teams)&&Array.isArray(saved.sessions))db=saved;}catch{storageAvailable=false}}
  function save(){try{localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(KEY+'.role',selected)}catch{storageAvailable=false}}
  const account=()=>db.accounts.find(a=>a.id===selected)||db.accounts.find(a=>a.role==='player');
  const player=pid=>{const p=db.players.find(x=>x.id===pid);assert(p,'Player not found');return p};
@@ -45,7 +47,16 @@
  const checks=p=>db.checks.filter(c=>c.player_id===p.id).sort((a,b)=>b.at.localeCompare(a.at));
  const publicAccount=a=>({id:a.id,name:a.name,active:a.active,login:a.login});
  const fixturesFor=p=>db.fixtures.filter(f=>team(f.team_id).roster.includes(p.id)||db.minutes.some(m=>m.fixture_id===f.id&&m.player_id===p.id)).sort((a,b)=>a.starts.localeCompare(b.starts)).map(f=>({...f,team:team(f.team_id).name,sport:team(f.team_id).sport,minutes:db.minutes.find(m=>m.fixture_id===f.id&&m.player_id===p.id)?.minutes??null}));
- const playFor=(t,p,a)=>db.sessions.filter(s=>s.team_id===t.id).sort((a,b)=>a.starts.localeCompare(b.starts)).map(s=>{const {bookings,...v}=s;return {...v,team:t.name,sport:t.sport,booked:bookings.length,joined:p?bookings.includes(p.id):false,...(a&&coach(a,t)?{players:bookings.filter(pid=>t.roster.includes(pid)).map(pid=>({number:player(pid).number}))}:{})}});
+ const isOpen=s=>s.open===true||/^session[0-2]$/.test(s.id);
+ const used=s=>s.bookings.length+(s.reserved||0);
+ const canBook=(s,p)=>!!p&&(isOpen(s)||team(s.team_id).roster.includes(p.id)||s.bookings.includes(p.id));
+ const sessionView=(s,p,a)=>{const t=team(s.team_id),mine=teamAccess(a,t);return {id:s.id,team_id:t.id,team:t.name,club:club(t.club_id).name,sport:t.sport,kind:s.kind,title:s.title||s.kind,level:s.level||'All abilities',open:isOpen(s),venue:s.venue,starts:s.starts,duration:s.duration,capacity:s.capacity,cancelled:s.cancelled,booked:used(s),joined:!!p&&s.bookings.includes(p.id),can_book:canBook(s,p),owned:mine,...(coach(a,t)?{players:s.bookings.filter(pid=>t.roster.includes(pid)).map(pid=>({number:player(pid).number}))}:{})}};
+ const playFor=(t,p,a)=>db.sessions.filter(s=>s.team_id===t.id).sort((a,b)=>a.starts.localeCompare(b.starts)).map(s=>sessionView(s,p,a));
+ const familySessions=(p,a)=>db.sessions.filter(s=>canBook(s,p)).sort((a,b)=>a.starts.localeCompare(b.starts)).map(s=>sessionView(s,p,a));
+ function catalogue(a){const players=db.players.filter(p=>family(a,p)).map(compact),p=players.find(p=>p.id===readPlayer())||players[0];return {account:{name:a.name,role:a.role},players,player_id:p?.id||null,teams:db.teams.filter(t=>teamAccess(a,t)).map(t=>({id:t.id,name:t.name,sport:t.sport,club:club(t.club_id).name})),sessions:a.role==='medical'?[]:db.sessions.filter(s=>isOpen(s)||teamAccess(a,team(s.team_id))||canBook(s,p)).map(s=>sessionView(s,p,a))};}
+ function readPlayer(){try{return localStorage.getItem(KEY+'.player')||null}catch{return null}}
+ function choosePlayer(pid){try{if(pid)localStorage.setItem(KEY+'.player',pid);else localStorage.removeItem(KEY+'.player')}catch{}}
+
  function workspace(a){const out={account:{name:a.name,role:a.role,professional:a.professional},csrf:'demo',players:[],teams:[]};
    if(['player','guardian'].includes(a.role))out.players=db.players.filter(p=>family(a,p)).map(p=>({...compact(p),age_band:p.age_band,track:bands[p.age_band],can_consent:consent(a,p)}));
    if(a.role==='medical')out.players=db.players.filter(p=>grants(a,p).length).map(compact);
@@ -56,7 +67,7 @@
  }
  function detail(a,p){if(a.role==='medical'){const gs=grants(a,p);assert(gs.length,'No active consent');const allowed=[...new Set(gs.flatMap(g=>g.fields))].filter(f=>fields[a.professional].includes(f));const medical={};allowed.forEach(f=>{medical[f]=f==='participation'?fixturesFor(p).map(({starts,sport,duration,minutes})=>({starts,sport,duration,minutes})):f==='symptoms'?checks(p).filter(c=>routing(c).medical).map(c=>({at:c.at,body_map:c.answers.zones||{}})):[]});return {...compact(p),medical}}
    assert(family(a,p),'No access to this player');const records=checks(p).map(c=>{const v=copy(c);if(a.role==='guardian'){if(!routing(c).parent){delete v.answers.zones;delete v.answers.noPain}delete v.answers.support;if(v.answers.route==='private')delete v.answers.noteTags}return v});
-   const out={...compact(p),age_band:p.age_band,track:bands[p.age_band],fixtures:fixturesFor(p),checks:records,can_consent:consent(a,p),play:db.teams.filter(t=>t.roster.includes(p.id)).flatMap(t=>playFor(t,p,a))};
+   const out={...compact(p),age_band:p.age_band,track:bands[p.age_band],fixtures:fixturesFor(p),checks:records,can_consent:consent(a,p),play:familySessions(p,a)};
    if(out.can_consent)out.grants=db.grants.filter(g=>g.player_id===p.id).map(g=>{const m=db.accounts.find(a=>a.id===g.grantee);return {id:g.id,professional:m.name,type:m.professional,fields:g.fields,expires:g.expires,active:active(g)}});return out;
  }
  const number=()=>String(db.next++), addAccount=(role,extra={})=>{const n=number(), a={id:id(),role,name:role==='coach'?'Coach #'+n:role==='guardian'?'Guardian #'+n:'Player #'+n,login:({coach:'C',guardian:'G',player:'P'}[role]||'D')+n,active:true,...extra};db.accounts.push(a);return a};
@@ -64,8 +75,8 @@
  const redeem=(token,kind)=>{const c=db.codes[token];assert(c&&c.kind===kind&&c.expires>now(),'Invalid or expired demo code');return c};
  const result=(v={ok:true})=>{save();return copy(v)};
  const range=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi;
- function request(path,method='GET',d={}){const a=account();let match;
-   if(method==='GET'){if(path==='/api/workspace')return copy(workspace(a));match=path.match(/^\/api\/players\/([^/]+)$/);if(match)return copy(detail(a,player(decodeURIComponent(match[1]))));throw Error('Unknown demo view')}
+ function request(path,method='GET',d={}){sync();const a=account();let match;
+   if(method==='GET'){if(path==='/api/workspace')return copy(workspace(a));if(path==='/api/play/catalogue')return copy(catalogue(a));match=path.match(/^\/api\/players\/([^/]+)$/);if(match)return copy(detail(a,player(decodeURIComponent(match[1]))));throw Error('Unknown demo view')}
    match=path.match(/^\/api\/players\/([^/]+)\/checkins$/);if(match){const p=player(decodeURIComponent(match[1]));assert(a.role==='player'&&p.account_id===a.id,'Only the player may submit a check-in');assert(d.track===bands[p.age_band]&&d.answers&&typeof d.answers==='object'&&!d.answers.notes,'Use structured fictional answers only');const v={id:id(),at:date(0),player_id:p.id,track:d.track,answers:copy(d.answers)};db.checks.unshift(v);return result({id:v.id,at:v.at})}
    if(path==='/api/grants'){const p=player(d.player_id),m=db.accounts.find(x=>x.role==='medical'&&x.login.toLowerCase()===String(d.professional_email).toLowerCase());assert(consent(a,p),'Consent must come from the guardian or adult player');assert(m&&Array.isArray(d.fields)&&d.fields.length&&d.fields.every(f=>fields[m.professional].includes(f))&&range(d.days,1,90),'Choose a demo professional and permitted categories');const g={id:id(),player_id:p.id,grantee:m.id,grantor:a.id,fields:[...new Set(d.fields)],expires:now()+d.days*86400,revoked:false};db.grants.push(g);return result({id:g.id})}
    match=path.match(/^\/api\/grants\/([^/]+)\/revoke$/);if(match){const g=db.grants.find(x=>x.id===decodeURIComponent(match[1]));assert(g&&consent(a,player(g.player_id)),'No permission to revoke');g.revoked=true;return result()}
@@ -82,11 +93,12 @@
    if(path==='/api/fixtures'){const t=team(d.team_id);assert(teamAccess(a,t)&&range(d.duration,1,240)&&String(d.title).trim()&&Number.isFinite(Date.parse(d.starts)),'Choose a valid fictional fixture');const f={id:id(),team_id:t.id,title:String(d.title).trim().slice(0,120),starts:new Date(d.starts).toISOString(),duration:d.duration,result:null};db.fixtures.push(f);return result({id:f.id})}
    if(path==='/api/minutes'){const f=fixture(d.fixture_id),t=team(f.team_id),p=player(d.player_id);assert(rosterAccess(a,t,p)&&range(d.minutes,0,f.duration),'Choose valid minutes for a player in this team');const m=db.minutes.find(m=>m.fixture_id===f.id&&m.player_id===p.id);if(m)m.minutes=d.minutes;else db.minutes.push({fixture_id:f.id,player_id:p.id,minutes:d.minutes});return result()}
    if(path==='/api/pilot/results'){const f=fixture(d.fixture_id);assert(teamAccess(a,team(f.team_id))&&range(d.home_score,0,999)&&range(d.away_score,0,999),'Choose valid scores');f.result=d.home_score+' – '+d.away_score;return result()}
-   if(path==='/api/play/sessions'){const t=team(d.team_id);assert(teamAccess(a,t)&&['Open training','Social game','Skills session'].includes(d.kind)&&String(d.venue).trim()&&Date.parse(d.starts)>Date.now()&&range(d.duration,15,240)&&range(d.capacity,2,100),'Enter valid fictional session details');const s={id:id(),team_id:t.id,kind:d.kind,venue:String(d.venue).trim().slice(0,100),starts:new Date(d.starts).toISOString(),duration:d.duration,capacity:d.capacity,cancelled:false,bookings:[]};db.sessions.push(s);return result({id:s.id})}
+   if(path==='/api/play/sessions'){const t=team(d.team_id);assert(teamAccess(a,t)&&['Open training','Social game','Skills session'].includes(d.kind)&&String(d.venue).trim()&&Date.parse(d.starts)>Date.now()&&range(d.duration,15,240)&&range(d.capacity,2,100),'Enter valid fictional session details');const reserved=d.reserved===undefined?0:d.reserved;assert(range(reserved,0,d.capacity),'Confirmed spots cannot exceed capacity');const level=d.level||'All abilities';assert(levels.includes(level),'Choose a valid level');const s={id:id(),team_id:t.id,kind:d.kind,title:String(d.title||d.kind).trim().slice(0,60)||d.kind,level,open:d.open===true,reserved,venue:String(d.venue).trim().slice(0,100),starts:new Date(d.starts).toISOString(),duration:d.duration,capacity:d.capacity,cancelled:false,bookings:[]};db.sessions.push(s);return result({id:s.id})}
    if(path==='/api/play/cancel'){const s=session(d.session_id);assert(teamAccess(a,team(s.team_id)),'Team access denied');s.cancelled=true;return result()}
-   if(path==='/api/play/book'||path==='/api/play/leave'){const s=session(d.session_id),p=player(d.player_id);assert(family(a,p)&&team(s.team_id).roster.includes(p.id),'Session not available for this player');if(path.endsWith('leave'))s.bookings=s.bookings.filter(x=>x!==p.id);else {assert(!s.cancelled&&Date.parse(s.starts)>Date.now(),'Session closed');if(!s.bookings.includes(p.id)){assert(s.bookings.length<s.capacity,'This session is full');s.bookings.push(p.id)}}return result()}
+   if(path==='/api/play/book'||path==='/api/play/leave'){const s=session(d.session_id),p=player(d.player_id);assert(family(a,p)&&canBook(s,p),'Session not available for this player');if(path.endsWith('leave'))s.bookings=s.bookings.filter(x=>x!==p.id);else {assert(!s.cancelled&&Date.parse(s.starts)>Date.now(),'Session closed');if(!s.bookings.includes(p.id)){assert(used(s)<s.capacity,'This session is full');s.bookings.push(p.id)}}return result()}
    throw Error('This action is not available in the public demo.');
  }
- function accounts(){return db.accounts.map(a=>{let location='';if(a.role==='club')location=club(a.club).name;else if(a.role==='coach')location=db.teams.filter(t=>t.coaches.includes(a.id)).map(t=>club(t.club_id).name+' · '+t.name).join(' / ');else if(a.role==='player'){const p=db.players.find(p=>p.account_id===a.id);location=p.age_band+' · '+db.teams.filter(t=>t.roster.includes(p.id)).map(t=>t.sport).join(', ')}else if(a.role==='guardian'){location=db.players.filter(p=>p.guardians.includes(a.id)&&p.age_band!=='18+').map(p=>label(p)).join(', ')}else location='Desktop demo';return {id:a.id,role:a.role,name:a.name,login:a.login,professional:a.professional,location}})}
- globalThis.LevelledDemo={request,accounts,current:()=>account().id,select:aid=>{assert(db.accounts.some(a=>a.id===aid),'Unknown demo account');selected=aid;save()},reset:()=>{db=seed();selected='a10000002';save()},storageAvailable:()=>storageAvailable};
+ function accounts(){sync();return db.accounts.map(a=>{let location='';if(a.role==='club')location=club(a.club).name;else if(a.role==='coach')location=db.teams.filter(t=>t.coaches.includes(a.id)).map(t=>club(t.club_id).name+' · '+t.name).join(' / ');else if(a.role==='player'){const p=db.players.find(p=>p.account_id===a.id);location=p.age_band+' · '+db.teams.filter(t=>t.roster.includes(p.id)).map(t=>t.sport).join(', ')}else if(a.role==='guardian'){location=db.players.filter(p=>p.guardians.includes(a.id)&&p.age_band!=='18+').map(p=>label(p)).join(', ')}else location='Desktop demo';return {id:a.id,role:a.role,name:a.name,login:a.login,professional:a.professional,location}})}
+ globalThis.LevelledDemo={request,accounts,current:()=>account().id,select:aid=>{sync();assert(db.accounts.some(a=>a.id===aid),'Unknown demo account');selected=aid;save()},reset:()=>{db=seed();selected='a10000002';choosePlayer(null);save()},selectedPlayer:readPlayer,selectPlayer:choosePlayer,storageKey:KEY,storageAvailable:()=>storageAvailable};
 })();
+

@@ -6,7 +6,11 @@
  const proLabels={massage:'Sports massage therapist',physio:'Physiotherapist',doctor:'Doctor',msk:'Musculoskeletal specialist'};
  const fields={participation:'Recent participation',restrictions:'Participation restrictions',symptoms:'Injury and symptom timeline',function:'Musculoskeletal function',rehab:'Rehabilitation progress',medical_summary:'Relevant medical summary',tests:'Relevant imaging and tests',referral:'Referral question and prior care'};
  const proFields={massage:['participation','restrictions'],physio:['participation','restrictions','symptoms','function','rehab'],doctor:['restrictions','symptoms','medical_summary','tests','referral'],msk:['restrictions','symptoms','function','tests','referral','rehab']};
- let state=null, selected=null, csrf='', view='home', detail=null, timer=null, ticket=0;
+ let state=null, selected=LevelledDemo.selectedPlayer(), csrf='', view='home', detail=null, timer=null, ticket=0, navigation;
+ const route=()=>({view,account:LevelledDemo.current(),player:selected});
+ function go(next,account=LevelledDemo.current(),player=selected){navigation.go({view:next,account,player});}
+ function applyRoute(r){const all=LevelledDemo.accounts(),a=all.find(a=>a.id===r.account);if(a&&a.id!==LevelledDemo.current())LevelledDemo.select(a.id);view=r.view;selected=r.player||null;detail=null;close();load();window.scrollTo({top:0,behavior:'auto'});}
+
  const device=()=> /android|iphone|ipad|ipod|mobile|tablet/i.test(navigator.userAgent)||navigator.userAgentData?.mobile||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||matchMedia('(pointer:coarse) and (hover:none)').matches?'mobile':'desktop';
  const dt=v=>new Date(v).toLocaleString('en-IE',{dateStyle:'medium',timeStyle:'short'});
  const msg=e=>e.message||'Unable to complete request';
@@ -20,14 +24,15 @@
      const picker=el.querySelector('#demo-account'),hint=el.querySelector('#account-context');
      const refresh=()=>{const options=all.filter(a=>a.role===role);picker.innerHTML=options.map(a=>'<option value="'+esc(a.id)+'" '+(a.id===current?.id?'selected':'')+'>'+esc(a.name)+' · '+esc(a.login)+'</option>').join('');el.querySelectorAll('[data-demo-role]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.demoRole===role)));const chosen=all.find(a=>a.id===picker.value);hint.textContent=chosen?.location||'';el.querySelector('#confirm-role').disabled=!chosen};
      el.querySelectorAll('[data-demo-role]').forEach(b=>b.onclick=()=>{role=b.dataset.demoRole;refresh()});picker.onchange=()=>{hint.textContent=all.find(a=>a.id===picker.value)?.location||''};
-     el.querySelector('#cancel-role').onclick=close;el.querySelector('#confirm-role').onclick=()=>{LevelledDemo.select(picker.value);view='home';selected=null;detail=null;close();load();window.scrollTo({top:0,behavior:'auto'})};refresh();
+     el.querySelector('#cancel-role').onclick=close;el.querySelector('#confirm-role').onclick=()=>{go('home',picker.value,null)};refresh();
    });
  }
- function resetDemo(){show('<h2 id="dialog-title">Reset your demo?</h2><p>This restores the three fictional clubs and clears your changes on this browser only.</p><div class="dialog-actions"><button id="cancel-reset">Cancel</button><button id="confirm-reset" class="primary">Reset demo</button></div>',el=>{el.querySelector('#cancel-reset').onclick=close;el.querySelector('#confirm-reset').onclick=()=>{LevelledDemo.reset();view='home';selected=null;detail=null;close();load();toast('Demo reset')}})}
+ function resetDemo(){show('<h2 id="dialog-title">Reset your demo?</h2><p>This restores the three fictional clubs and clears your changes on this browser only.</p><div class="dialog-actions"><button id="cancel-reset">Cancel</button><button id="confirm-reset" class="primary">Reset demo</button></div>',el=>{el.querySelector('#cancel-reset').onclick=close;el.querySelector('#confirm-reset').onclick=()=>{LevelledDemo.reset();go('home',LevelledDemo.current(),null);toast('Demo reset')}})}
  async function load(){
    const request=++ticket;
    try{const r=await api('/api/workspace');if(request!==ticket)return;state=r;csrf=r.csrf;
    if(!r.players.some(p=>p.id===selected))selected=r.players[0]?.id??null;
+   if(['player','guardian'].includes(r.account.role))LevelledDemo.selectPlayer(selected);
    detail=null;if(selected&&!(r.account.role==='medical'&&device()==='mobile')){const d=await api('/api/players/'+encodeURIComponent(selected));if(request!==ticket)return;detail=d;}
    render();}catch(e){if(request!==ticket)return;detail=null;state=null;$('nav').hidden=true;main.innerHTML='<section class="panel"><h1>Demo unavailable</h1><p class="form-error">'+esc(msg(e))+'</p><button id="retry">Retry</button> <button id="recover">Reset demo</button></section>';$('retry').onclick=load;$('recover').onclick=resetDemo;}
  }
@@ -37,14 +42,15 @@
    const names={home:'Home',schedule:'Calendar',welfare:'Welfare',privacy:'Privacy',teams:'Teams',play:'Levelled Play'};
    if(!items.includes(view))view='home';
    $('nav').hidden=false;$('nav').innerHTML=items.map(k=>'<button class="nav-button" data-view="'+k+'" '+(view===k?'aria-current="page"':'')+'>'+names[k]+'</button>').join('');
-   document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;render()});
+   document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>go(b.dataset.view));
+   navigation?.replace(route());
  }
  function row(title,sub,right=''){return '<div class="data-row"><div><strong>'+esc(title)+'</strong><small>'+esc(sub)+'</small></div>'+right+'</div>'}
  function panel(title,body){return '<section class="panel"><h2 class="section-title">'+esc(title)+'</h2>'+body+'</section>'}
  function empty(t){return '<p class="empty">'+esc(t)+'</p>'}
  function profile(title,sub){return '<section class="panel profile"><div class="avatar">'+esc(title.slice(0,2).toUpperCase())+'</div><div class="profile-details"><h1>'+esc(title)+'</h1><p class="muted">'+esc(sub)+'</p></div></section>'}
  function players(){return state.players.length>1?'<div class="field"><label for="player">Select player</label><select id="player">'+state.players.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===selected?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></div>':''}
- function schedule(d){return panel('Fixtures and playing time',d.fixtures.length?d.fixtures.map(f=>row(f.title,dt(f.starts)+' · '+f.sport+' · '+f.team+(f.result?' · Result '+f.result:''),'<span class="tag">'+esc(f.minutes==null?f.duration+' min scheduled':f.minutes+' min played')+'</span>')).join(''):empty('No fixtures recorded.'))}
+ function schedule(d){const events=[...d.fixtures.map(f=>({...f,event:'fixture'})),...d.play.filter(f=>f.joined).map(f=>({...f,event:'booking'}))].sort((a,b)=>a.starts.localeCompare(b.starts));return panel('Calendar and playing time',events.length?events.map(f=>row(f.title||f.kind,dt(f.starts)+' · '+f.sport+' · '+f.team+(f.event==='booking'?' · Levelled Play · '+f.venue:(f.result?' · Result '+f.result:'')),'<span class="tag">'+esc(f.event==='booking'?(f.cancelled?'Cancelled':f.duration+' min booked'):(f.minutes==null?f.duration+' min scheduled':f.minutes+' min played'))+'</span>')).join(''):empty('No fixtures or bookings recorded.'))}
  function prettyKey(k){return k.replace(/([a-z])([A-Z])/g,'$1 $2').replaceAll('_',' ').replace(/^./,x=>x.toUpperCase())}
  function facts(obj){if(!obj||typeof obj!=='object')return esc(obj);return '<ul class="facts">'+Object.entries(obj).filter(([k])=>!['noteOpen','support'].includes(k)).map(([k,v])=>'<li><span>'+esc(prettyKey(k))+'</span><span>'+(v&&typeof v==='object'?esc(JSON.stringify(v)):esc(v===true?'Yes':v===false?'No':v))+'</span></li>').join('')+'</ul>'}
  function history(d){return panel('Check-in history',d.checks.length?d.checks.map((c,i)=>row(Welfare.TRACKS[c.track]?.name||c.track,dt(c.at),'<button data-check="'+i+'">View</button>')).join(''):empty('No check-ins yet. Missing a day has no penalty.'))}
@@ -58,7 +64,7 @@
    let body=profile(d.name,(role==='guardian'?'Linked child':'Player')+' · Age band '+d.age_band)+players()+link;
    if(view==='home'){
      const min=d.fixtures.reduce((a,f)=>a+(f.minutes??0),0);
-     body+=(role==='player'?'<div class="callout"><div><strong>Daily welfare check-in</strong><small>Explore your age-appropriate check-in.</small></div><button id="checkin" class="primary">Start check-in</button></div>':'<div class="callout"><div><strong>Control medical access</strong><small>Manage fictional consent for this child.</small></div><button id="go-privacy" class="primary">Privacy</button></div>')+'<div class="grid-equal">'+panel('Recorded playing time','<div class="big-number">'+min+' min</div>')+panel('Welfare',d.checks.length?'<p>Last check-in · '+esc(dt(d.checks[0].at))+'</p>':'<p>No check-ins yet.</p>')+'</div>'+schedule(d);
+     body+=(role==='player'?'<div class="callout"><div><strong>Daily welfare check-in</strong><small>Explore your age-appropriate check-in.</small></div><button id="checkin" class="primary">Start check-in</button></div>':'<div class="callout"><div><strong>Control medical access</strong><small>Manage fictional consent for this child.</small></div><button id="go-privacy" class="primary">Privacy</button></div>')+'<div class="grid-equal">'+panel('Recorded playing time','<div class="big-number">'+min+' min</div>')+panel('Welfare',d.checks.length?'<p>Last check-in · '+esc(dt(d.checks[0].at))+'</p>':'<p>No check-ins yet.</p>')+'</div>'+panel('My Play bookings','<div class="data-row"><div><strong>'+d.play.filter(s=>s.joined&&!s.cancelled&&Date.parse(s.starts)>Date.now()).length+' upcoming</strong><small>Appears in your calendar when booked.</small></div><button id="go-play">View sessions</button></div>')+schedule(d);
    }else if(view==='schedule')body+=schedule(d);
    else if(view==='play')body+=familyPlay(d);
    else if(view==='welfare')body+=panel('Daily welfare',role==='player'?'<p class="muted">Test the age-appropriate check-in using fictional answers. No penalties for missed days.</p><button class="primary" id="checkin">Start check-in</button>':'<p class="muted">View your linked child’s shared check-ins. Players complete their own.</p>')+history(d);
@@ -74,28 +80,28 @@
      const assigned=t.coaches.length?t.coaches.map(c=>row(c.name,c.active?'Active':'Invitation pending',!coach&&!c.active?'<button data-reissue="'+esc(c.id)+'" data-team="'+esc(t.id)+'">Reissue</button>':'')).join(''):empty('No coach assigned yet.');
      const squad=coach?'<h3 class="section-title">Numbered squad</h3>'+(t.players.length?t.players.map(p=>row(p.name,p.age_band+' · '+(p.active?'Active':'Invite pending')+' · '+p.participation+' · '+p.minutes.reduce((s,m)=>s+m.minutes,0)+' min recorded','<button data-manage-player="'+esc(p.id)+'" data-team="'+esc(t.id)+'">Manage</button>')).join(''):empty('No players yet.')):'<div class="big-number">'+t.minutes_total+' min</div><small>Team playing time</small>';
      const fixtures=t.fixtures.length?t.fixtures.map(f=>row(f.title,dt(f.starts)+' · '+f.duration+' min'+(f.result?' · Result '+f.result:''),'<div class="actions">'+(coach?'<button data-minutes="'+esc(f.id)+'" data-team="'+esc(t.id)+'">Minutes</button>':'')+'<button data-result="'+esc(f.id)+'" data-team="'+esc(t.id)+'">Result</button></div>')).join(''):empty('No fixtures yet.');
-     return panel(t.name+' · '+t.sport,'<p class="muted">'+esc(t.club)+' · '+t.roster_count+' players</p>'+buttons+'<h3 class="section-title">Coaches</h3>'+assigned+squad+'<h3 class="section-title">Fixtures</h3>'+fixtures+'<button class="primary" data-fixture="'+esc(t.id)+'">Add fixture</button>');
+     return panel(t.name+' · '+t.sport,'<p class="muted">'+esc(t.club)+' · '+t.roster_count+' players</p>'+buttons+'<h3 class="section-title">Coaches</h3>'+assigned+squad+'<h3 class="section-title">Fixtures</h3>'+fixtures+'<button class="primary" data-fixture="'+esc(t.id)+'">Add fixture</button><h3 class="section-title">Levelled Play bookings</h3>'+(t.play?.length?t.play.map(f=>row(f.title||f.kind,dt(f.starts)+' · '+(f.cancelled?'Cancelled':f.booked+' / '+f.capacity+' booked'),'<span class="tag">'+(f.cancelled?'Cancelled':(f.capacity-f.booked)+' open')+'</span>')).join(''):empty('No hosted sessions yet.'))+'<button data-view-jump="play">Manage sessions</button>');
    }).join(''):empty(coach?'No teams assigned. Ask the club to invite or assign you.':'No teams yet. Create your first team.'));
  }
  function playCard(f,host=false,coach=false){
    const closed=f.cancelled||new Date(f.starts).getTime()<=Date.now();
-   const title=f.kind+' · '+(f.sport||'');
+   const title=(f.title||f.kind)+' · '+(f.sport||'');
    let action='';
    if(host){action=!closed?'<button data-cancel-play="'+esc(f.id)+'">Cancel session</button>':''}
    else if(f.joined&&!closed)action='<button data-leave-play="'+esc(f.id)+'">Leave session</button>';
    else if(!closed&&f.booked<f.capacity)action='<button class="primary" data-book-play="'+esc(f.id)+'">Join session</button>';
-   const sub=(f.cancelled?'Cancelled · ':'')+dt(f.starts)+' · '+f.venue+' · '+f.duration+' min';
+   const sub=(f.cancelled?'Cancelled · ':'')+dt(f.starts)+' · '+f.venue+' · '+f.duration+' min · '+f.level;
    return '<div class="panel stack"><h3>'+esc(title)+'</h3><small>'+esc(sub)+'</small><div class="bar"><span style="width:'+Math.min(100,f.booked/f.capacity*100)+'%"></span></div><p>'+esc(f.booked+' / '+f.capacity+' booked')+(f.joined?' · You are booked':'')+'</p>'+(host&&coach&&f.players?.length?'<small>Booked player numbers: '+esc(f.players.map(p=>p.number).join(', '))+'</small>':'')+action+'</div>';
  }
  function familyPlay(d){
-   return panel('Levelled Play','<p class="muted">Join a session hosted by your assigned team. Switch to the coach or club view to see your booking on this browser.</p>'+(d.play?.length?d.play.map(f=>playCard(f)).join(''):empty('No sessions available for your teams.')));
+   return panel('Levelled Play','<p><a class="demo-link" href="play.html#browse">Browse all available sessions in Play ↗</a></p><p class="muted">Book an open Play session or one hosted by your assigned team. Your bookings appear in Calendar, Home and the hosting club/coach view.</p>'+(d.play?.length?d.play.map(f=>playCard(f)).join(''):empty('No sessions available for your teams.')));
  }
  function teamPlay(){
    const coach=state.account.role==='coach';
    return state.teams.length?state.teams.map(t=>panel(t.name+' · '+t.sport,'<button class="primary" data-host-play="'+esc(t.id)+'">Host a session</button><div class="stack">'+(t.play?.length?t.play.map(f=>playCard({...f,sport:t.sport},true,coach)).join(''):empty('No sessions hosted yet.'))+'</div>')).join(''):empty('Set up a team before hosting a session.');
  }
  function hostPlay(team){
-   formDialog('Host a Levelled Play session','<div class="field"><label for="kind">Session type</label><select name="kind" id="kind"><option>Open training</option><option>Social game</option><option>Skills session</option></select></div><div class="field"><label for="venue">Club venue</label><input id="venue" name="venue" maxlength="100" placeholder="Test club grounds" required></div><div class="field"><label for="play-starts">Date and time</label><input id="play-starts" type="datetime-local" name="starts" required></div><div class="form-grid"><div class="field"><label for="play-duration">Duration (minutes)</label><input id="play-duration" name="duration" type="number" min="15" max="240" value="60" required></div><div class="field"><label for="capacity">Player spots</label><input id="capacity" name="capacity" type="number" min="2" max="100" value="12" required></div></div><p class="muted">Use a fictional venue during testing. No payments.</p>',form=>{const d=Object.fromEntries(new FormData(form));return api('/api/play/sessions','POST',{team_id:team,...d,starts:new Date(d.starts).toISOString(),duration:Number(d.duration),capacity:Number(d.capacity)})});
+   formDialog('Host a Levelled Play session','<div class="field"><label for="kind">Session type</label><select name="kind" id="kind"><option>Open training</option><option>Social game</option><option>Skills session</option></select></div><div class="field"><label for="session-title">Session title</label><input id="session-title" name="title" maxlength="60" placeholder="Optional name"></div><div class="field"><label for="session-level">Playing level</label><select id="session-level" name="level"><option>All abilities</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div><label class="dialog-option"><input name="open" type="checkbox" checked> Open to all demo players</label><div class="field"><label for="venue">Club venue</label><input id="venue" name="venue" maxlength="100" placeholder="Test club grounds" required></div><div class="field"><label for="play-starts">Date and time</label><input id="play-starts" type="datetime-local" name="starts" required></div><div class="form-grid"><div class="field"><label for="play-duration">Duration (minutes)</label><input id="play-duration" name="duration" type="number" min="15" max="240" value="60" required></div><div class="field"><label for="capacity">Player spots</label><input id="capacity" name="capacity" type="number" min="2" max="100" value="12" required></div></div><p class="muted">Use a fictional venue during testing. No payments.</p>',form=>{const d=Object.fromEntries(new FormData(form));return api('/api/play/sessions','POST',{team_id:team,...d,starts:new Date(d.starts).toISOString(),duration:Number(d.duration),capacity:Number(d.capacity),open:d.open==='on'})});
  }
  function playAction(session,kind){
    const text=kind==='book'?'Join session':kind==='leave'?'Leave session':'Cancel session';
@@ -117,7 +123,7 @@
  }
  function checkin(){
    const id=detail.id,track=detail.track;
-   Welfare.open({track,dialog:show,close,history:()=>detail?.checks||[],name:()=>detail?.name||'player',calendarToday:()=>detail.fixtures.filter(f=>new Date(f.starts).toDateString()===new Date().toDateString()).map(f=>({title:f.title,sport:f.sport,duration:f.duration})),save:r=>api('/api/players/'+encodeURIComponent(id)+'/checkins','POST',{track:r.track,answers:r.answers}),finish:()=>load()});
+   Welfare.open({track,dialog:show,close,history:()=>detail?.checks||[],name:()=>detail?.name||'player',calendarToday:()=>[...detail.fixtures,...detail.play.filter(f=>f.joined&&!f.cancelled)].filter(f=>new Date(f.starts).toDateString()===new Date().toDateString()).map(f=>({title:f.title||f.kind,sport:f.sport,duration:f.duration})),save:r=>api('/api/players/'+encodeURIComponent(id)+'/checkins','POST',{track:r.track,answers:r.answers}),finish:()=>load()});
  }
  function addFixture(tid){
    formDialog('Add team fixture','<div class="field"><label for="title">Title</label><input id="title" name="title" maxlength="120" required></div><div class="field"><label for="starts">Date and time</label><input id="starts" name="starts" type="datetime-local" required></div><div class="field"><label for="duration">Duration (minutes)</label><input id="duration" name="duration" type="number" value="60" min="1" max="240" required></div>',form=>{const f=Object.fromEntries(new FormData(form));return api('/api/fixtures','POST',{team_id:tid,...f,duration:Number(f.duration)})});
@@ -127,7 +133,7 @@
    formDialog('Record minutes','<p class="muted">'+esc(f.title)+'</p><div class="field"><label for="minutes-player">Player</label><select id="minutes-player" name="player_id" required>'+team.players.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+'</select></div><div class="field"><label for="minutes">Minutes played</label><input id="minutes" name="minutes" type="number" min="0" max="'+f.duration+'" required></div>',form=>{const d=Object.fromEntries(new FormData(form));return api('/api/minutes','POST',{fixture_id:fid,player_id:d.player_id,minutes:Number(d.minutes)})});
  }
  function showInvitation(data){
-   if(data.login&&!data.link){const a=LevelledDemo.accounts().find(x=>x.login===data.login);show('<h2 id="dialog-title">Demo account created</h2><p class="notice">No password or activation is needed. This is a fictional account in your browser only.</p>'+(data.number?'<p><strong>Player #'+esc(data.number)+'</strong></p>':'')+'<div class="field"><label for="issued-login">Demo account code</label><input id="issued-login" readonly value="'+esc(data.login.toUpperCase())+'"></div><div class="dialog-actions"><button id="close-invite">Done</button>'+(a?'<button id="open-account" class="primary">Open this view</button>':'')+'</div>',el=>{el.querySelector('#close-invite').onclick=close;if(a)el.querySelector('#open-account').onclick=()=>{LevelledDemo.select(a.id);view='home';selected=null;detail=null;close();load()}});return}
+   if(data.login&&!data.link){const a=LevelledDemo.accounts().find(x=>x.login===data.login);show('<h2 id="dialog-title">Demo account created</h2><p class="notice">No password or activation is needed. This is a fictional account in your browser only.</p>'+(data.number?'<p><strong>Player #'+esc(data.number)+'</strong></p>':'')+'<div class="field"><label for="issued-login">Demo account code</label><input id="issued-login" readonly value="'+esc(data.login.toUpperCase())+'"></div><div class="dialog-actions"><button id="close-invite">Done</button>'+(a?'<button id="open-account" class="primary">Open this view</button>':'')+'</div>',el=>{el.querySelector('#close-invite').onclick=close;if(a)el.querySelector('#open-account').onclick=()=>{go('home',a.id,null)}});return}
    const code=data.invitation;
    show('<h2 id="dialog-title">Demo link code created</h2><p class="notice">This one-time code is for testing team or guardian linking in this browser. It is not a real credential.</p>'+(data.number?'<p><strong>Player #'+esc(data.number)+'</strong></p>':'')+'<div class="field"><label for="issued-code">Link code</label><input id="issued-code" readonly value="'+esc(code)+'"></div><p class="muted">'+(data.link?'Switch to the existing guardian’s view and use Link another child.':'Switch to the new team’s coach and select Join existing player.')+'</p><div class="dialog-actions"><button id="copy-invite">Copy code</button><button id="close-invite" class="primary">Done</button></div>',el=>{el.querySelector('#close-invite').onclick=close;el.querySelector('#copy-invite').onclick=async()=>{try{await navigator.clipboard.writeText(code);toast('Code copied')}catch{el.querySelector('#issued-code').select();toast('Select and copy the code manually')}}});
  }
@@ -175,11 +181,11 @@
  }
  function render(){
    if(!state)return load();const role=state.account.role;
-   $('heading').textContent=({home:'Home',schedule:'Calendar',welfare:'Welfare',privacy:'Privacy',teams:'Teams',play:'Levelled Play'})[view]||'Home';$('switch-view').textContent='Switch view';$('role').textContent=labels[role];nav();
+   nav();$('heading').textContent=({home:'Home',schedule:'Calendar',welfare:'Welfare',privacy:'Privacy',teams:'Teams',play:'Levelled Play'})[view]||'Home';$('switch-view').textContent='Switch view';$('role').textContent=labels[role];
    main.innerHTML=(!LevelledDemo.storageAvailable()?'<p class="notice">Browser storage is unavailable; changes last only for this visit.</p>':'')+(role==='medical'?medicalView():['player','guardian'].includes(role)?familyView():teamView());
-   if($('player'))$('player').onchange=e=>{selected=e.target.value;detail=null;main.textContent='Loading…';load()};
+   if($('player'))$('player').onchange=e=>go(view,LevelledDemo.current(),e.target.value);
    if($('checkin'))$('checkin').onclick=checkin;
-   if($('go-privacy'))$('go-privacy').onclick=()=>{view='privacy';render()};
+   if($('go-privacy'))$('go-privacy').onclick=()=>go('privacy');if($('go-play'))$('go-play').onclick=()=>go('play');document.querySelectorAll('[data-view-jump]').forEach(b=>b.onclick=()=>go(b.dataset.viewJump));
    if($('choose-other'))$('choose-other').onclick=chooseRole;
    if($('grant'))$('grant').onclick=createGrant;
    if($('add-team'))$('add-team').onclick=createTeam;
@@ -202,13 +208,19 @@
    document.querySelectorAll('[data-minutes]').forEach(b=>b.onclick=()=>minutes(b.dataset.team,b.dataset.minutes));
  }
  $('switch-view').onclick=chooseRole; $('reset-demo').onclick=resetDemo;
+ $('nav-home').onclick=()=>go('home');
+ navigation=DemoNav({scope:'workspace',initial:{view:location.hash.slice(1)||'home',account:LevelledDemo.current(),player:selected},apply:applyRoute,back:$('nav-back'),forward:$('nav-forward')});
+ window.addEventListener('storage',e=>{if(e.key===LevelledDemo.storageKey&&!dialog.open)load()});
+ window.addEventListener('focus',()=>{if(!dialog.open)load()});
+
  dialog.addEventListener('cancel',close);
  // All demo data is browser-local. Refresh medical simulation when tab loses visibility;
  // refresh periodically so revoked/expired consent is not continuously displayed.
  document.addEventListener('visibilitychange',()=>{if(state?.account.role==='medical'){detail=null;main.textContent='Checking access…';if(!document.hidden)load()}});
  setInterval(()=>{if(state?.account.role==='medical'&&!document.hidden)load()},30000);
  window.addEventListener('pageshow',e=>{if(e.persisted){main.textContent='Checking access…';load()}});
- load();
+ navigation.start();
  // Public sandbox opens directly in a fictional workspace; no real authentication.
 })();
+
 
