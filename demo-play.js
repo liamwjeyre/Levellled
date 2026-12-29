@@ -51,7 +51,7 @@
  $('search').oninput=render;$('levelFilter').onchange=render;$('close').onclick=$('cancel').onclick=()=>$('hostDialog').close();$('club').onchange=hostTeam;
  $('cards').addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!b)return;const s=model.sessions.find(x=>x.id===b.dataset.id);if(!s)return;try{
    const action=b.dataset.action;if(action==='cancel'&&!confirm('Cancel this fictional session? The cancellation will be shown in booked players’ calendars.'))return;
-   post(action,{session_id:s.id,player_id:model.player_id});render();announce(action==='join'?'Booked '+s.title+'. The booking is now in the Workspace calendar.':action==='leave'?'Booking removed from your calendar.':'Session cancelled. Booked players will see the cancellation.');
+   post(action==='join'?'book':action,{session_id:s.id,player_id:model.player_id});render();announce(action==='join'?'Booked '+s.title+'. The booking is now in the Workspace calendar.':action==='leave'?'Booking removed from your calendar.':'Session cancelled. Booked players will see the cancellation.');
  }catch(err){announce(err.message);render()}});
  $('hostForm').addEventListener('submit',e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));try{
    post('sessions',{team_id:f.team_id,title:f.title,kind:'Social game',level:f.level,venue:f.venue,starts:new Date(f.date+'T'+f.time).toISOString(),duration:Number(f.duration),capacity:Number(f.capacity),reserved:Number(f.booked),open:f.open==='on'});

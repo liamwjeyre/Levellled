@@ -46,3 +46,21 @@ for(const restricted of [true,false]){
  if(!restricted){history.go(-1);assert.equal(visits.at(-1),'schedule')}
 }
 console.log('PASS: Back, Forward, branch navigation and native history; works where native history is unavailable.');
+
+// Exercise the actual Play page's click handler, not just its data functions.
+{
+ const D=tab(),els=new Map(),handler={},doc={
+  getElementById(id){if(!els.has(id))els.set(id,{id,value:id==='levelFilter'?'All':'',textContent:'',innerHTML:'',hidden:false,setAttribute(){},addEventListener(n,f){handler[id+':'+n]=f}});return els.get(id)},
+  querySelectorAll(){return []}
+ };
+ D.select('a10000002');D.selectPlayer('p10000002');
+ const route={};const window={addEventListener(){}};
+ const ctx={LevelledDemo:D,document:doc,window,location:{hash:''},DemoNav:({initial,apply})=>({start(){apply(initial)},replace(r){Object.assign(route,r)}})};
+ vm.createContext(ctx);vm.runInContext(fs.readFileSync(__dirname+'/demo-play.js','utf8'),ctx);
+ const session=cat(D).sessions.find(s=>!s.joined&&!s.cancelled&&s.can_book);
+ const click=action=>handler['cards:click']({target:{closest:()=>({dataset:{id:session.id,action}})}});
+ click('join');assert.equal(find(D,session.id).joined,true);assert.match(els.get('status').textContent,/Booked/);
+ assert.equal(detail(D,'p10000002').play.find(s=>s.id===session.id).joined,true);
+ click('leave');assert.equal(find(D,session.id).joined,false);assert.match(els.get('status').textContent,/removed/);
+}
+console.log('PASS: actual Play button handler books and leaves sessions through shared API.');
