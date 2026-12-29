@@ -26,3 +26,23 @@ select(play,'admin1');assert.equal(find(play,open.id).booked,3);assert.equal(fin
 select(play,'med-doctor');assert.equal(cat(play).sessions.length,0);
 workspace.reset();assert.equal(cat(play).sessions.length,0);select(play,'a10000002');assert(!find(play,open.id));assert.equal(work(play).players[0].number,'10000002');
 console.log('PASS: cross-tab data, open and team-only sessions, full capacity, numbered player/guardian permissions, club aggregates, coach roster-only identities, medical isolation, cancellation and reset.');
+
+// Navigation must update the view even where browser history is unavailable.
+for(const restricted of [true,false]){
+ const source=fs.readFileSync(__dirname+'/demo-nav.js','utf8'),back={},forward={},visits=[];
+ let stack=[],at=0,listener;
+ const history={
+   get state(){return restricted?null:stack[at]},
+   replaceState(s){if(!restricted)stack[at]=s},
+   pushState(s){if(!restricted){stack=stack.slice(0,at+1);stack.push(s);at++}},
+   go(n){if(!restricted){at+=n;listener({state:stack[at]})}}
+ };
+ const window={addEventListener:(name,fn)=>{if(name==='popstate')listener=fn}};
+ const ctx={window,history,location:{pathname:'/',search:''}};
+ vm.createContext(ctx);vm.runInContext(source,ctx);
+ const r=v=>({view:v,account:'demo',player:null});
+ const nav=window.DemoNav({scope:'workspace',initial:r('home'),apply:v=>{visits.push(v.view);nav.replace(v)},back,forward});
+ nav.start();nav.go(r('schedule'));nav.go(r('welfare'));assert.equal(visits.at(-1),'welfare');back.onclick();assert.equal(visits.at(-1),'schedule');forward.onclick();assert.equal(visits.at(-1),'welfare');back.onclick();nav.go(r('play'));assert.equal(forward.disabled,true);
+ if(!restricted){history.go(-1);assert.equal(visits.at(-1),'schedule')}
+}
+console.log('PASS: Back, Forward, branch navigation and native history; works where native history is unavailable.');
