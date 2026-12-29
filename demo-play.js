@@ -16,13 +16,13 @@
    const all=D.accounts(),current=D.current();$('account').innerHTML=Object.entries(labels).map(([role,label])=>'<optgroup label="'+clean(label)+'">'+all.filter(a=>a.role===role&&(role!=='medical'||a.id===current)).map(a=>'<option value="'+clean(a.id)+'" '+(a.id===current?'selected':'')+'>'+clean(a.name)+'</option>').join('')+'</optgroup>').join('');
    $('player-field').hidden=model.players.length<2;$('linked-player').innerHTML=model.players.map(p=>'<option value="'+clean(p.id)+'" '+(p.id===model.player_id?'selected':'')+'>'+clean(p.name)+'</option>').join('');
    const role=model.account.role,player=model.players.find(p=>p.id===model.player_id);
-   $('role-hint').textContent=role==='medical'?'Medical accounts do not use Play. Choose a player, guardian, coach or club.':player?'Booking as '+player.name+'. All changes also appear in Workspace.':model.teams.length?'Host and manage bookings for your assigned teams.':'Choose a player to join, or coach / club to create a session.';
+   $('role-hint').textContent=role==='medical'?'Medical accounts do not use Play. Choose a player, guardian, coach or club.':player?'Booking as '+player.name+'. All changes also appear in the role dashboard.':model.teams.length?'Host and manage bookings for your assigned teams.':'Choose a player to join, or coach / club to create a session.';
  }
  function render(){
    model=get();accountControls();navigation?.replace(currentRoute());const sessions=model.sessions,active=sessions.filter(s=>!s.cancelled&&upcoming(s));
    $('statGames').textContent=active.length;$('statSpots').textContent=active.reduce((a,s)=>a+remaining(s),0);
    $('browse').setAttribute('aria-pressed',String(mode==='browse'));$('mine').setAttribute('aria-pressed',String(mode==='mine'));
-   $('sectionTitle').textContent=mode==='mine'?'My games':'Find a session';$('sectionSubtitle').textContent=mode==='mine'?'Bookings for the selected player or sessions hosted by your teams.':'Choose an available sport, level and venue.';
+   $('sectionTitle').textContent=mode==='mine'?'My games':'Find or Host a Session';$('sectionSubtitle').textContent=mode==='mine'?'Bookings for the selected player or sessions hosted by your teams.':'Choose an available sport, level and venue.';
    document.querySelectorAll('.pill').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sport===activeSport)));
    const term=$('search').value.trim().toLowerCase(),lev=$('levelFilter').value;
    const filtered=sessions.filter(s=>(mode==='mine'?(s.joined||s.owned):!s.cancelled&&upcoming(s))&&(activeSport==='All'||s.sport===activeSport)&&(lev==='All'||s.level===lev)&&(!term||[s.title,s.club,s.team,s.venue].some(x=>x.toLowerCase().includes(term)))).sort((a,b)=>a.starts.localeCompare(b.starts));
@@ -51,11 +51,11 @@
  $('search').oninput=render;$('levelFilter').onchange=render;$('close').onclick=$('cancel').onclick=()=>$('hostDialog').close();$('club').onchange=hostTeam;
  $('cards').addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!b)return;const s=model.sessions.find(x=>x.id===b.dataset.id);if(!s)return;try{
    const action=b.dataset.action;if(action==='cancel'&&!confirm('Cancel this fictional session? The cancellation will be shown in booked players’ calendars.'))return;
-   post(action==='join'?'book':action,{session_id:s.id,player_id:model.player_id});render();announce(action==='join'?'Booked '+s.title+'. The booking is now in the Workspace calendar.':action==='leave'?'Booking removed from your calendar.':'Session cancelled. Booked players will see the cancellation.');
+   post(action==='join'?'book':action,{session_id:s.id,player_id:model.player_id});render();announce(action==='join'?'Booked '+s.title+'. The booking is now in the player calendar.':action==='leave'?'Booking removed from your calendar.':'Session cancelled. Booked players will see the cancellation.');
  }catch(err){announce(err.message);render()}});
  $('hostForm').addEventListener('submit',e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));try{
    post('sessions',{team_id:f.team_id,title:f.title,kind:'Social game',level:f.level,venue:f.venue,starts:new Date(f.date+'T'+f.time).toISOString(),duration:Number(f.duration),capacity:Number(f.capacity),reserved:Number(f.booked),open:f.open==='on'});
-   $('hostDialog').close();setMode('mine');announce('Session created. It is now visible in the Workspace team view and to eligible players.');
+   $('hostDialog').close();setMode('mine');announce('Session created. It is now visible in the team dashboard and to eligible players.');
  }catch(err){$('error').textContent=err.message}});
  $('reset').onclick=()=>{if(confirm('Reset the linked Levelled and Play demo data in this browser?')){D.reset();go('browse',D.current(),null);announce('Both demos reset.')}};
  navigation=DemoNav({scope:'play',initial:{view:location.hash.slice(1)||'browse',account:D.current(),player:D.selectedPlayer()},apply,back:$('play-back'),forward:$('play-forward')});

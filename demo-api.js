@@ -74,17 +74,40 @@
  const issue=(kind,data)=>{const token='DEMO-'+id();db.codes[token]={kind,...data,expires:now()+172800};return token};
  const redeem=(token,kind)=>{const c=db.codes[token];assert(c&&c.kind===kind&&c.expires>now(),'Invalid or expired demo code');return c};
  const result=(v={ok:true})=>{save();return copy(v)};
+ function createChild(guardian,band){
+   assert(guardian.role==='guardian'&&['7-10','11-13','14-17'].includes(band),'Only a parent or guardian may create a child profile; choose a child age group.');
+   const x=addAccount('player'),p={id:id(),account_id:x.id,number:x.login.slice(1),age_band:band,guardians:[guardian.id]};
+   db.players.push(p);return {id:p.id,account_id:x.id,number:p.number,login:x.login};
+ }
+ function register(d){
+   assert(['guardian','coach','club','medical'].includes(d.role),'Choose parent/guardian, coach, club or medical professional. Children register through their parent or guardian.');
+   let a,child=null;
+   if(d.role==='guardian'){
+     assert(['7-10','11-13','14-17'].includes(d.age_band),'Choose a child age group.');
+     a=addAccount('guardian');child=createChild(a,d.age_band);
+   }else if(d.role==='coach'){a=addAccount('coach');}
+   else if(d.role==='club'){
+     const n=number(),cid=id(),name='Demo Club #'+n;
+     db.clubs.push({id:cid,name});a=addAccount('club',{club:cid,name:name+' · Club administrator',login:'K'+n});
+   }else{
+     assert(Object.hasOwn(types,d.professional),'Choose a medical specialty.');
+     const n=number();a=addAccount('medical',{professional:d.professional,name:types[d.professional]+' #'+n,login:'M'+n});
+   }
+   return result({account_id:a.id,login:a.login,child});
+ }
  const range=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi;
  function request(path,method='GET',d={}){sync();const a=account();let match;
    if(method==='GET'){if(path==='/api/workspace')return copy(workspace(a));if(path==='/api/play/catalogue')return copy(catalogue(a));match=path.match(/^\/api\/players\/([^/]+)$/);if(match)return copy(detail(a,player(decodeURIComponent(match[1]))));throw Error('Unknown demo view')}
+   if(method==='POST'&&path==='/api/demo/register')return register(d);
+   if(method==='POST'&&path==='/api/demo/children'){assert(a.role==='guardian','Only a parent or guardian may create a child profile.');const child=createChild(a,d.age_band);return result({...child,invitation:issue('account',{account:child.account_id})})}
    match=path.match(/^\/api\/players\/([^/]+)\/checkins$/);if(match){const p=player(decodeURIComponent(match[1]));assert(a.role==='player'&&p.account_id===a.id,'Only the player may submit a check-in');assert(d.track===bands[p.age_band]&&d.answers&&typeof d.answers==='object'&&!d.answers.notes,'Use structured fictional answers only');const v={id:id(),at:date(0),player_id:p.id,track:d.track,answers:copy(d.answers)};db.checks.unshift(v);return result({id:v.id,at:v.at})}
    if(path==='/api/grants'){const p=player(d.player_id),m=db.accounts.find(x=>x.role==='medical'&&x.login.toLowerCase()===String(d.professional_email).toLowerCase());assert(consent(a,p),'Consent must come from the guardian or adult player');assert(m&&Array.isArray(d.fields)&&d.fields.length&&d.fields.every(f=>fields[m.professional].includes(f))&&range(d.days,1,90),'Choose a demo professional and permitted categories');const g={id:id(),player_id:p.id,grantee:m.id,grantor:a.id,fields:[...new Set(d.fields)],expires:now()+d.days*86400,revoked:false};db.grants.push(g);return result({id:g.id})}
    match=path.match(/^\/api\/grants\/([^/]+)\/revoke$/);if(match){const g=db.grants.find(x=>x.id===decodeURIComponent(match[1]));assert(g&&consent(a,player(g.player_id)),'No permission to revoke');g.revoked=true;return result()}
    if(path==='/api/pilot/teams'){assert(a.role==='club'&&a.club===d.club_id,'Club access denied');assert(['GAA','Soccer','Basketball'].includes(d.sport)&&String(d.name).trim()&&String(d.name).length<=80,'Choose sport and fictional team label');const t={id:id(),club_id:d.club_id,sport:d.sport,name:d.name.trim(),coaches:[],roster:[]};db.teams.push(t);return result({id:t.id})}
-   if(path==='/api/pilot/coaches'){const t=team(d.team_id);assert(manager(a,t),'Club team access denied');const x=addAccount('coach');t.coaches.push(x.id);return result({login:x.login,name:x.name,invitation:issue('account',{account:x.id})})}
+   if(path==='/api/pilot/coaches'){const t=team(d.team_id);assert(manager(a,t),'Club team access denied');const x=d.coach_code?db.accounts.find(x=>x.role==='coach'&&x.login.toLowerCase()===String(d.coach_code).trim().toLowerCase()):addAccount('coach');assert(x,'Registered coach code not found');if(!t.coaches.includes(x.id))t.coaches.push(x.id);return d.coach_code?result({ok:true}):result({login:x.login,name:x.name,invitation:issue('account',{account:x.id})})}
    if(path==='/api/pilot/coach-assignments'){const t=team(d.team_id);assert(manager(a,t)&&db.teams.some(x=>x.club_id===t.club_id&&x.coaches.includes(d.coach_id)),'Coach is not in this club');if(!t.coaches.includes(d.coach_id))t.coaches.push(d.coach_id);return result()}
-   if(path==='/api/pilot/players'){const t=team(d.team_id);assert(coach(a,t)&&bands[d.age_band],'Choose a permitted team and age band');const x=addAccount('player'),p={id:id(),account_id:x.id,number:x.login.slice(1),age_band:d.age_band,guardians:[]};db.players.push(p);t.roster.push(p.id);return result({login:x.login,number:p.number,invitation:issue('account',{account:x.id})})}
-   if(path==='/api/pilot/guardians'||path==='/api/pilot/guardian-links'){const t=team(d.team_id),p=player(d.player_id);assert(rosterAccess(a,t,p)&&p.age_band!=='18+'&&d.relationship_confirmed,'Check the fictional guardian relationship');if(path.endsWith('guardian-links')){const g=db.accounts.find(x=>x.role==='guardian'&&x.login.toLowerCase()===String(d.guardian_code).toLowerCase());assert(g,'Guardian code not found');return result({login:g.login,number:p.number,invitation:issue('guardian',{guardian:g.id,player:p.id,issuer:a.id}),link:true})}const g=addAccount('guardian');p.guardians.push(g.id);return result({login:g.login,number:p.number,invitation:issue('account',{account:g.id})})}
+   if(path==='/api/pilot/players')throw Error('Only a parent or guardian may create a child profile. Ask them for a team join code.');
+   if(path==='/api/pilot/guardians'||path==='/api/pilot/guardian-links'){const t=team(d.team_id),p=player(d.player_id);assert(rosterAccess(a,t,p)&&p.age_band!=='18+'&&d.relationship_confirmed,'Check the fictional guardian relationship');if(path.endsWith('guardian-links')){const g=db.accounts.find(x=>x.role==='guardian'&&x.login.toLowerCase()===String(d.guardian_code).toLowerCase());assert(g,'Guardian code not found');return result({login:g.login,number:p.number,invitation:issue('guardian',{guardian:g.id,player:p.id,issuer:a.id}),link:true})}throw Error('The parent or guardian must register themselves first. Use Link existing guardian with their demo code.')}
    if(path==='/api/pilot/accept-guardian-link'){const c=redeem(d.token,'guardian'),p=player(c.player);assert(a.role==='guardian'&&c.guardian===a.id&&p.age_band!=='18+'&&db.teams.some(t=>t.coaches.includes(c.issuer)&&t.roster.includes(p.id)),'This link is not for the selected guardian');if(!p.guardians.includes(a.id))p.guardians.push(a.id);delete db.codes[d.token];return result()}
    if(path==='/api/pilot/enrollment-code'){const p=player(d.player_id);assert(consent(a,p),'Only the guardian or adult player may authorise another team');return result({number:p.number,invitation:issue('enrollment',{player:p.id,issuer:a.id})})}
    if(path==='/api/pilot/enrollments'){const t=team(d.team_id),c=redeem(d.token,'enrollment'),p=player(c.player);assert(coach(a,t)&&db.accounts.some(x=>x.id===c.issuer&&consent(x,p)),'Team or permission not available');if(!t.roster.includes(p.id))t.roster.push(p.id);delete db.codes[d.token];return result({number:p.number})}

@@ -58,7 +58,7 @@
    return panel('Medical consent',!d.can_consent?'<p class="muted">Only a linked guardian of a minor or the adult player can grant or revoke access.</p>':'<p class="muted">Choose a fictional medical professional and grant specific categories for a set time. Switch to that professional’s view to test consent and revocation.</p><div class="actions"><button id="grant" class="primary">Grant access</button></div>'+(d.grants?.length?d.grants.map(g=>row(g.professional,proLabels[g.type]+' · '+g.fields.map(k=>fields[k]||k).join(', ')+' · '+(g.active?'Until '+dt(g.expires*1000):'Inactive'),g.active?'<button data-revoke="'+esc(g.id)+'">Revoke</button>':'')).join(''):empty('No grants yet.')));
  }
  function familyView(){
-   const role=state.account.role, link=role==='guardian'?'<button id="accept-guardian" class="quiet">Link another child</button>':'';
+   const role=state.account.role, link=role==='guardian'?'<div class="actions"><button id="create-child" class="primary">Set up child profile</button><button id="accept-guardian" class="quiet">Link another child</button></div>':'';
    if(!detail)return profile(state.account.name,labels[role])+link+empty('There are no verified player connections for this account.');
    const d=detail;
    let body=profile(d.name,(role==='guardian'?'Linked child':'Player')+' · Age band '+d.age_band)+players()+link;
@@ -73,10 +73,10 @@
  }
  function teamView(){
    const coach=state.account.role==='coach';
-   const header=profile(state.account.name,labels[state.account.role])+(coach?'<p class="notice">Players are numbered. Use fictional numbered players only. Do not enter real names, contact details or health information.</p>':panel('Club setup','<p class="muted">Create teams, assign coaches and review aggregate playing time.</p><button id="add-team" class="primary">Add team</button>'));
+   const header=profile(state.account.name,labels[state.account.role])+(coach?'<p class="muted">Coach demo code: <strong>'+esc(LevelledDemo.accounts().find(a=>a.id===LevelledDemo.current())?.login||'')+'</strong></p>':'')+(coach?'<p class="notice">Players are numbered. Use fictional numbered players only. Do not enter real names, contact details or health information.</p>':panel('Club setup','<p class="muted">Create teams, assign coaches and review aggregate playing time.</p><button id="add-team" class="primary">Add team</button>'));
    if(view==='play')return header+teamPlay();
    return header+(state.teams.length?state.teams.map(t=>{
-     const buttons=coach?'<div class="actions"><button class="primary" data-add-player="'+esc(t.id)+'">Add numbered player</button><button data-enroll="'+esc(t.id)+'">Join existing player</button></div>':'<div class="actions"><button class="primary" data-invite-coach="'+esc(t.id)+'">Invite coach</button><button data-assign-coach="'+esc(t.id)+'">Assign existing coach</button></div>';
+     const buttons=coach?'<div class="actions"><button class="primary" data-enroll="'+esc(t.id)+'">Join numbered player</button></div><p class="muted">Parents / guardians create child profiles and share a team join code.</p>':'<div class="actions"><button class="primary" data-invite-coach="'+esc(t.id)+'">Invite coach</button><button data-assign-coach="'+esc(t.id)+'">Assign existing coach</button></div>';
      const assigned=t.coaches.length?t.coaches.map(c=>row(c.name,c.active?'Active':'Invitation pending',!coach&&!c.active?'<button data-reissue="'+esc(c.id)+'" data-team="'+esc(t.id)+'">Reissue</button>':'')).join(''):empty('No coach assigned yet.');
      const squad=coach?'<h3 class="section-title">Numbered squad</h3>'+(t.players.length?t.players.map(p=>row(p.name,p.age_band+' · '+(p.active?'Active':'Invite pending')+' · '+p.participation+' · '+p.minutes.reduce((s,m)=>s+m.minutes,0)+' min recorded','<button data-manage-player="'+esc(p.id)+'" data-team="'+esc(t.id)+'">Manage</button>')).join(''):empty('No players yet.')):'<div class="big-number">'+t.minutes_total+' min</div><small>Team playing time</small>';
      const fixtures=t.fixtures.length?t.fixtures.map(f=>row(f.title,dt(f.starts)+' · '+f.duration+' min'+(f.result?' · Result '+f.result:''),'<div class="actions">'+(coach?'<button data-minutes="'+esc(f.id)+'" data-team="'+esc(t.id)+'">Minutes</button>':'')+'<button data-result="'+esc(f.id)+'" data-team="'+esc(t.id)+'">Result</button></div>')).join(''):empty('No fixtures yet.');
@@ -94,7 +94,7 @@
    return '<div class="panel stack"><h3>'+esc(title)+'</h3><small>'+esc(sub)+'</small><div class="bar"><span style="width:'+Math.min(100,f.booked/f.capacity*100)+'%"></span></div><p>'+esc(f.booked+' / '+f.capacity+' booked')+(f.joined?' · You are booked':'')+'</p>'+(host&&coach&&f.players?.length?'<small>Booked player numbers: '+esc(f.players.map(p=>p.number).join(', '))+'</small>':'')+action+'</div>';
  }
  function familyPlay(d){
-   return panel('Levelled Play','<p><a class="demo-link" href="play.html#browse">Browse all available sessions in Play ↗</a></p><p class="muted">Book an open Play session or one hosted by your assigned team. Your bookings appear in Calendar, Home and the hosting club/coach view.</p>'+(d.play?.length?d.play.map(f=>playCard(f)).join(''):empty('No sessions available for your teams.')));
+   return panel('Levelled Play','<p><a class="demo-link" href="play.html?release=5#browse">Browse all available sessions in Play ↗</a></p><p class="muted">Book an open Play session or one hosted by your assigned team. Your bookings appear in Calendar, Home and the hosting club/coach view.</p>'+(d.play?.length?d.play.map(f=>playCard(f)).join(''):empty('No sessions available for your teams.')));
  }
  function teamPlay(){
    const coach=state.account.role==='coach';
@@ -135,22 +135,22 @@
  function showInvitation(data){
    if(data.login&&!data.link){const a=LevelledDemo.accounts().find(x=>x.login===data.login);show('<h2 id="dialog-title">Demo account created</h2><p class="notice">No password or activation is needed. This is a fictional account in your browser only.</p>'+(data.number?'<p><strong>Player #'+esc(data.number)+'</strong></p>':'')+'<div class="field"><label for="issued-login">Demo account code</label><input id="issued-login" readonly value="'+esc(data.login.toUpperCase())+'"></div><div class="dialog-actions"><button id="close-invite">Done</button>'+(a?'<button id="open-account" class="primary">Open this view</button>':'')+'</div>',el=>{el.querySelector('#close-invite').onclick=close;if(a)el.querySelector('#open-account').onclick=()=>{go('home',a.id,null)}});return}
    const code=data.invitation;
-   show('<h2 id="dialog-title">Demo link code created</h2><p class="notice">This one-time code is for testing team or guardian linking in this browser. It is not a real credential.</p>'+(data.number?'<p><strong>Player #'+esc(data.number)+'</strong></p>':'')+'<div class="field"><label for="issued-code">Link code</label><input id="issued-code" readonly value="'+esc(code)+'"></div><p class="muted">'+(data.link?'Switch to the existing guardian’s view and use Link another child.':'Switch to the new team’s coach and select Join existing player.')+'</p><div class="dialog-actions"><button id="copy-invite">Copy code</button><button id="close-invite" class="primary">Done</button></div>',el=>{el.querySelector('#close-invite').onclick=close;el.querySelector('#copy-invite').onclick=async()=>{try{await navigator.clipboard.writeText(code);toast('Code copied')}catch{el.querySelector('#issued-code').select();toast('Select and copy the code manually')}}});
+   show('<h2 id="dialog-title">Demo link code created</h2><p class="notice">This one-time code is for testing team or guardian linking in this browser. It is not a real credential.</p>'+(data.number?'<p><strong>Player #'+esc(data.number)+'</strong></p>':'')+'<div class="field"><label for="issued-code">Link code</label><input id="issued-code" readonly value="'+esc(code)+'"></div><p class="muted">'+(data.link?'Switch to the existing guardian’s view and use Link another child.':'Switch to the new team’s coach and select Join numbered player.')+'</p><div class="dialog-actions"><button id="copy-invite">Copy code</button><button id="close-invite" class="primary">Done</button></div>',el=>{el.querySelector('#close-invite').onclick=close;el.querySelector('#copy-invite').onclick=async()=>{try{await navigator.clipboard.writeText(code);toast('Code copied')}catch{el.querySelector('#issued-code').select();toast('Select and copy the code manually')}}});
  }
  function createTeam(){
    formDialog('Create a team','<div class="field"><label for="club">Club</label><select name="club_id" id="club">'+state.clubs.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('')+'</select></div><div class="field"><label for="team-name">Team name</label><input name="name" id="team-name" maxlength="80" placeholder="U14 Soccer" required></div><div class="field"><label for="sport">Sport</label><select id="sport" name="sport"><option>GAA</option><option>Soccer</option><option>Basketball</option></select></div><p class="muted">Use team labels only, not player names.</p>',form=>api('/api/pilot/teams','POST',Object.fromEntries(new FormData(form))));
  }
  function inviteCoach(team){
-   formDialog('Invite coach','<p>A fictional coach will be created and assigned to this team. Switch to that coach’s view to test it; no sign-in needed.</p>',()=>api('/api/pilot/coaches','POST',{team_id:team}));
+   formDialog('Invite or assign coach','<p>Enter a registered fictional coach’s demo code to assign them to this team, or leave it blank to create a fictional coach.</p><div class="field"><label for="coach-code">Coach demo code (optional)</label><input id="coach-code" name="coach_code" placeholder="C10000000" autocomplete="off"></div>',form=>api('/api/pilot/coaches','POST',{team_id:team,coach_code:new FormData(form).get('coach_code').trim()}));
  }
  function assignCoach(team){
    const t=state.teams.find(x=>x.id===team), pool=state.teams.filter(x=>x.club_id===t.club_id).flatMap(x=>x.coaches);
    const options=[...new Map(pool.map(x=>[x.id,x])).values()];
-   if(!options.length)return toast('Invite a coach first.');
+   if(!options.length)return toast('Invite or assign a coach first.');
    formDialog('Assign an existing coach','<div class="field"><label for="assigned-coach">Coach</label><select id="assigned-coach" name="coach_id">'+options.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('')+'</select></div>',form=>api('/api/pilot/coach-assignments','POST',{team_id:team,coach_id:new FormData(form).get('coach_id')}));
  }
- function createPlayer(team){
-   formDialog('Create a numbered player','<p class="notice">No name, email or exact date of birth is required. Levelled generates a unique number. Please use entirely fictional information.</p><div class="field"><label for="age-band">Age group</label><select id="age-band" name="age_band"><option value="7-10">7–10 · Buddy Check</option><option value="11-13">11–13 · Quick Pulse</option><option value="14-17">14–17 · Athlete Pulse</option><option value="18+">18+ · Adult Athlete Pulse</option></select></div>',form=>api('/api/pilot/players','POST',{team_id:team,age_band:new FormData(form).get('age_band')}));
+ function createChild(){
+   formDialog('Set up a numbered child profile','<p class="notice">Only a parent or guardian may set up a child profile. Use fictional information only; Levelled generates a player number.</p><div class="field"><label for="age-band">Age group</label><select id="age-band" name="age_band"><option value="7-10">7–10 · Buddy Check</option><option value="11-13">11–13 · Quick Pulse</option><option value="14-17">14–17 · Athlete Pulse</option></select></div>',async form=>{const r=await api('/api/demo/children','POST',{age_band:new FormData(form).get('age_band')});selected=r.id;return r});
  }
  function inviteGuardian(team,pid,existing=false){
    formDialog(existing?'Link an existing guardian':'Invite parent / guardian','<p class="notice">Confirm the relationship outside Levelled before issuing the invitation. Do not enter names or contact information.</p>'+(existing?'<div class="field"><label for="guardian-code">Existing guardian account code</label><input id="guardian-code" name="guardian_code" required></div>':'')+'<label class="dialog-option"><input name="relationship_confirmed" type="checkbox" required> I have checked the fictional guardian relationship for this test.</label>',form=>{const fd=new FormData(form);return api(existing?'/api/pilot/guardian-links':'/api/pilot/guardians','POST',{team_id:team,player_id:pid,relationship_confirmed:fd.get('relationship_confirmed')==='on',...(existing?{guardian_code:fd.get('guardian_code')}:{})})});
@@ -160,17 +160,16 @@
  }
  function managePlayer(team,pid){
    const p=state.teams.find(t=>t.id===team).players.find(p=>p.id===pid);
-   show('<h2 id="dialog-title">'+esc(p.name)+'</h2><p class="muted">'+esc(p.age_band)+' · '+(p.active?'Active':'Invitation pending')+'</p>'+(!p.active?'<button id="reissue-player">Reissue player invitation</button>':'')+(p.age_band!=='18+'?'<h3>Linked guardians</h3>'+(p.guardians.length?p.guardians.map(g=>row(g.name,g.active?'Active':'Invitation pending',g.active?'':'<button data-reissue-guardian="'+esc(g.id)+'">Reissue</button>')).join(''):empty('No guardian linked.'))+'<div class="actions"><button id="new-guardian" class="primary">Invite guardian</button><button id="existing-guardian">Link existing guardian</button></div>':'<p class="muted">Adults approve their own access.</p>')+'<div class="dialog-actions"><button id="remove-player">Remove from team</button><button id="close-player">Close</button></div>',el=>{
+   show('<h2 id="dialog-title">'+esc(p.name)+'</h2><p class="muted">'+esc(p.age_band)+' · '+(p.active?'Active':'Invitation pending')+'</p>'+(!p.active?'<button id="reissue-player">Reissue player invitation</button>':'')+(p.age_band!=='18+'?'<h3>Linked guardians</h3>'+(p.guardians.length?p.guardians.map(g=>row(g.name,g.active?'Active':'Invitation pending',g.active?'':'<button data-reissue-guardian="'+esc(g.id)+'">Reissue</button>')).join(''):empty('No guardian linked.'))+'<div class="actions"><button id="existing-guardian" class="primary">Link existing guardian</button></div>':'<p class="muted">Adults approve their own access.</p>')+'<div class="dialog-actions"><button id="remove-player">Remove from team</button><button id="close-player">Close</button></div>',el=>{
      el.querySelector('#close-player').onclick=close;
      if(el.querySelector('#reissue-player'))el.querySelector('#reissue-player').onclick=()=>reissue(team,p.account_id);
-     if(el.querySelector('#new-guardian'))el.querySelector('#new-guardian').onclick=()=>inviteGuardian(team,pid);
      if(el.querySelector('#existing-guardian'))el.querySelector('#existing-guardian').onclick=()=>inviteGuardian(team,pid,true);
      el.querySelectorAll('[data-reissue-guardian]').forEach(b=>b.onclick=()=>reissue(team,b.dataset.reissueGuardian));
      el.querySelector('#remove-player').onclick=()=>formDialog('Remove player from this team','<p>The player will be removed from this fictional team. Their other teams remain available.</p>',()=>api('/api/pilot/remove-roster','POST',{team_id:team,player_id:pid}));
    });
  }
  function redeemPlayer(team){
-   formDialog('Join existing player','<p class="muted">The adult athlete or linked guardian must generate a one-time team join code in Privacy.</p><div class="field"><label for="join-token">Team join code</label><input id="join-token" name="token" autocomplete="off" required></div>',form=>api('/api/pilot/enrollments','POST',{team_id:team,token:new FormData(form).get('token')}));
+   formDialog('Join numbered player','<p class="muted">The adult athlete or linked guardian must generate a one-time team join code in Privacy.</p><div class="field"><label for="join-token">Team join code</label><input id="join-token" name="token" autocomplete="off" required></div>',form=>api('/api/pilot/enrollments','POST',{team_id:team,token:new FormData(form).get('token')}));
  }
  function acceptGuardian(){
    formDialog('Link another child','<div class="field"><label for="guardian-token">Guardian link code</label><input name="token" id="guardian-token" autocomplete="off" required></div><p class="muted">Ask the child’s coach to create a link code for your existing guardian account.</p>',form=>api('/api/pilot/accept-guardian-link','POST',{token:new FormData(form).get('token')}));
@@ -193,7 +192,7 @@
    if($('join-code'))$('join-code').onclick=()=>formDialog('Create a team join code','<p>Give this one-time code to the coach of the new team. It allows linking the same numbered athlete to that team without sharing their welfare answers.</p>',()=>api('/api/pilot/enrollment-code','POST',{player_id:detail.id}));
    document.querySelectorAll('[data-invite-coach]').forEach(b=>b.onclick=()=>inviteCoach(b.dataset.inviteCoach));
    document.querySelectorAll('[data-assign-coach]').forEach(b=>b.onclick=()=>assignCoach(b.dataset.assignCoach));
-   document.querySelectorAll('[data-add-player]').forEach(b=>b.onclick=()=>createPlayer(b.dataset.addPlayer));
+   if($('create-child'))$('create-child').onclick=createChild;
    document.querySelectorAll('[data-manage-player]').forEach(b=>b.onclick=()=>managePlayer(b.dataset.team,b.dataset.managePlayer));
    document.querySelectorAll('[data-enroll]').forEach(b=>b.onclick=()=>redeemPlayer(b.dataset.enroll));
    document.querySelectorAll('[data-reissue]').forEach(b=>b.onclick=()=>reissue(b.dataset.team,b.dataset.reissue));
